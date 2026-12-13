@@ -162,11 +162,13 @@ fun FinancialReportScreen(
     showBottomBar: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    // Lấy bảng màu chủ đề, trạng thái kính mờ Haze, Context và bộ điều phối nút quay lại hệ thống
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
     val context = LocalContext.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
+    // Khởi tạo các trạng thái giao diện: kỳ đang xem, sheet/dialog/banner và mục đang chọn lọc
     var selectedMonth by rememberSaveable { mutableStateOf(activeMonthLabel) }
     var showMonthSheet by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -174,19 +176,23 @@ fun FinancialReportScreen(
     var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(-1) }
     var selectedNavTab by rememberSaveable { mutableStateOf(BottomNavTab.REPORTS) }
 
+    // Đồng bộ lại tháng đang chọn mỗi khi tham số activeMonthLabel từ ngoài thay đổi
     LaunchedEffect(activeMonthLabel) {
         selectedMonth = activeMonthLabel
     }
 
+    // Đảm bảo kỳ đang chọn luôn nằm trong danh sách các tháng có thể lựa chọn
     val resolvedMonths = remember(availableMonths, selectedMonth) {
         if (selectedMonth in availableMonths) availableMonths else listOf(selectedMonth) + availableMonths
     }
 
+    // Tính tổng chi tiêu từ danh mục, hoặc tách số từ chuỗi tổng chi khi chưa có dữ liệu danh mục
     val parsedTotalSpent = remember(categoryBreakdown, totalSpentFormatted) {
         val catSum = categoryBreakdown.sumOf { it.amount }
         if (catSum > 0L) catSum else parseDigitsAmount(totalSpentFormatted)
     }
 
+    // Chuẩn hóa màu xanh cũ sang bảng màu Spendly mới hoặc dùng danh mục mẫu nếu có tổng chi dương
     val resolvedCategories = remember(categoryBreakdown, parsedTotalSpent) {
         when {
             categoryBreakdown.isNotEmpty() -> {
@@ -200,6 +206,7 @@ fun FinancialReportScreen(
         }
     }
 
+    // Ưu tiên danh sách thành viên truyền vào, nếu rỗng nhưng có phát sinh chi thì dùng dữ liệu mẫu
     val resolvedMembers = remember(memberBreakdown, parsedTotalSpent) {
         when {
             memberBreakdown.isNotEmpty() -> memberBreakdown
@@ -208,6 +215,7 @@ fun FinancialReportScreen(
         }
     }
 
+    // Dùng chuỗi điểm xu hướng thật nếu có, ngược lại tạo chuỗi xu hướng 5 kỳ dự phòng
     val resolvedTrendPoints = remember(monthlyTrendPoints, parsedTotalSpent, selectedMonth) {
         if (monthlyTrendPoints.isNotEmpty()) {
             monthlyTrendPoints
@@ -216,10 +224,12 @@ fun FinancialReportScreen(
         }
     }
 
+    // Mặc định chọn mốc cuối cùng trên biểu đồ đường khi bộ dữ liệu xu hướng thay đổi
     var selectedTrendIndex by remember(resolvedTrendPoints) {
         mutableIntStateOf((resolvedTrendPoints.size - 1).coerceAtLeast(0))
     }
 
+    // Tính tỷ lệ biến động chi tiêu so với kỳ liền trước nếu bên gọi chưa truyền sẵn
     val effectiveComparisonPercent = remember(monthComparisonPercent, resolvedTrendPoints) {
         when {
             monthComparisonPercent != null -> monthComparisonPercent
@@ -236,10 +246,12 @@ fun FinancialReportScreen(
         }
     }
 
+    // Định dạng văn bản nhãn so sánh tháng trước để dùng cho badge, hero card và báo cáo xuất
     val comparisonText = remember(effectiveComparisonPercent) {
         formatComparisonBadgeText(effectiveComparisonPercent)
     }
 
+    // Xử lý quay lại: dùng backDispatcher hệ thống nếu không truyền callback onBackClicked tùy chỉnh
     val handleBack: () -> Unit = {
         if (onBackClicked === DefaultReportBackAction) {
             backDispatcher?.onBackPressed()
@@ -248,6 +260,7 @@ fun FinancialReportScreen(
         }
     }
 
+    // Dựng nền hữu cơ kính mờ chứa phần nội dung báo cáo cuộn dọc và thanh điều hướng đáy tùy chọn
     OrganicBackground(
         modifier = modifier.fillMaxSize(),
         hazeState = hazeState
@@ -266,6 +279,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // ---------- 1. TOP BAR ----------
+                // Thanh tiêu đề với nút quay lại, tên báo cáo, chip chọn tháng và nút xuất báo cáo
                 ReportTopBar(
                     title = groupTitle,
                     activeMonth = selectedMonth,
@@ -285,6 +299,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 // ---------- 2. SUBTITLE + SO SÁNH THÁNG TRƯỚC ----------
+                // Hàng phụ đề quỹ và nhãn biến động nhấn được để bật/tắt khung nhận xét chi tiết
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -311,6 +326,7 @@ fun FinancialReportScreen(
                     )
                 }
 
+                // Khung nhận xét đối chiếu kỳ trước xuất hiện mượt khi người dùng bật xem chi tiết
                 AnimatedVisibility(visible = showComparisonInsight) {
                     Column {
                         Spacer(modifier = Modifier.height(10.dp))
@@ -326,6 +342,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // ---------- 3. HERO GRADIENT CARD ----------
+                // Thẻ nổi bật chuyển sắc hiển thị tổng chi tiêu kỳ chọn, số dư quỹ và ghi chú chi nhiều nhất
                 GradientCard(
                     modifier = Modifier.fillMaxWidth(),
                     gradientColors = listOf(colors.primaryLavender, colors.indigo, colors.sky),
@@ -391,6 +408,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 // ---------- 4. 3 KPI GLASSCARDS (THU / CHI / SỐ DƯ) ----------
+                // Hàng 3 thẻ chỉ số kính mờ tóm tắt Tổng thu, Tổng chi và Số dư hiện tại (đổi màu nếu âm quỹ)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -433,6 +451,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // ---------- 5. DONUT CHART: CHI THEO DANH MỤC ----------
+                // Thẻ biểu đồ Donut tương tác cho phép chạm bật/tắt lọc từng danh mục chi tiêu
                 CategoryDonutAnalyticsCard(
                     categories = resolvedCategories,
                     totalExpenseText = totalExpenseText,
@@ -447,6 +466,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // ---------- 6. MONTHLY TREND LINE CHART ----------
+                // Thẻ biểu đồ đường xu hướng chi tiêu nhiều tháng hỗ trợ chọn mốc xem số tiền
                 MonthlyTrendLineChartCard(
                     points = resolvedTrendPoints,
                     selectedIndex = selectedTrendIndex,
@@ -460,6 +480,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // ---------- 7. MEMBER SPENDING BAR CHART ----------
+                // Thẻ biểu đồ cột so sánh tổng chi tiêu giữa các thành viên trong nhóm
                 MemberSpendingBarChartCard(
                     members = resolvedMembers,
                     highestSpenderNote = highestSpenderNote,
@@ -469,6 +490,7 @@ fun FinancialReportScreen(
                 Spacer(modifier = Modifier.height(if (showBottomBar) 20.dp else 32.dp))
             }
 
+            // Hiển thị thanh điều hướng đáy dạng kính mờ khi màn hình chạy ở chế độ có bottom bar
             if (showBottomBar) {
                 ReportLegacyGlassBottomBar(
                     selectedTab = selectedNavTab,
@@ -482,6 +504,7 @@ fun FinancialReportScreen(
         }
     }
 
+    // Bảng trượt chọn kỳ báo cáo (ModalBottomSheet) cho phép chuyển tháng xem thống kê
     if (showMonthSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -562,6 +585,7 @@ fun FinancialReportScreen(
         }
     }
 
+    // Hộp thoại xem trước báo cáo hỗ trợ sao chép tóm tắt hoặc chia sẻ qua Android share sheet
     if (showExportDialog) {
         ExportReportPreviewDialog(
             groupTitle = groupTitle,
@@ -587,6 +611,10 @@ fun FinancialReportScreen(
     }
 }
 
+/**
+ * Hiển thị thanh tiêu đề phía trên của màn hình Báo cáo, gồm nút quay lại (tùy chọn),
+ * tiêu đề màn hình, chip kính mờ chọn kỳ báo cáo và nút xuất/chia sẻ báo cáo.
+ */
 @Composable
 private fun ReportTopBar(
     title: String,
@@ -597,6 +625,7 @@ private fun ReportTopBar(
     onMonthSelectorClick: () -> Unit,
     onExportClick: () -> Unit
 ) {
+    // Lấy bảng màu và bố trí các thành phần trên thanh tiêu đề báo cáo
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -604,6 +633,7 @@ private fun ReportTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Nút tròn kính mờ quay lại màn hình trước khi cờ showBackButton bật
         if (showBackButton) {
             Box(
                 modifier = Modifier
@@ -625,6 +655,7 @@ private fun ReportTopBar(
             }
         }
 
+        // Tiêu đề chính màn hình báo cáo tự cắt gọn nếu vượt quá chiều rộng
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -634,6 +665,7 @@ private fun ReportTopBar(
             modifier = Modifier.weight(1f)
         )
 
+        // Chip kính mờ dạng viên thuốc hiển thị nhãn tháng rút gọn và mở bộ chọn kỳ
         Row(
             modifier = Modifier
                 .height(38.dp)
@@ -673,6 +705,7 @@ private fun ReportTopBar(
             )
         }
 
+        // Nút tròn kính mờ mở hộp thoại xem trước để xuất hoặc chia sẻ báo cáo
         Box(
             modifier = Modifier
                 .size(42.dp)
@@ -694,12 +727,18 @@ private fun ReportTopBar(
     }
 }
 
+/**
+ * Hiển thị nhãn dạng viên thuốc so sánh biến động chi tiêu so với kỳ trước
+ * (màu xanh mint khi giảm, cam san hô khi tăng, tím lavender khi ổn định/chưa có dữ liệu)
+ * và cho phép nhấn để bật/tắt khung nhận xét chi tiết.
+ */
 @Composable
 private fun ComparisonPillBadge(
     comparisonPercent: Float?,
     label: String,
     onClick: () -> Unit
 ) {
+    // Chọn màu nền và chữ theo chiều biến động: giảm (xanh mint), tăng (san hô), ổn định/trống (tím)
     val colors = MaterialTheme.spendlyColors
     val (bg, fg) = when {
         comparisonPercent == null -> colors.lavenderContainer to colors.deepLavender
@@ -708,6 +747,7 @@ private fun ComparisonPillBadge(
         else -> colors.lavenderContainer to colors.deepLavender
     }
 
+    // Dựng nhãn viên thuốc nhấn được để bật/tắt khung nhận xét chi tiết
     Box(
         modifier = Modifier
             .clip(SpendlyShapeTokens.Pill)
@@ -725,6 +765,10 @@ private fun ComparisonPillBadge(
     }
 }
 
+/**
+ * Hiển thị thẻ kính mờ chứa nhận xét chi tiết về mức tăng hoặc giảm chi tiêu
+ * của kỳ đang chọn so với kỳ liền trước (theo số tiền VND hoặc phần trăm).
+ */
 @Composable
 private fun ComparisonDetailBanner(
     trendPoints: List<Pair<String, Long>>,
@@ -732,6 +776,7 @@ private fun ComparisonDetailBanner(
     activeMonth: String,
     hazeState: HazeState
 ) {
+    // Tính mức chênh lệch số tiền giữa kỳ hiện tại với kỳ liền trước để sinh câu nhận xét
     val colors = MaterialTheme.spendlyColors
     val currentVal = trendPoints.lastOrNull()?.second ?: 0L
     val prevVal = trendPoints.getOrNull(trendPoints.size - 2)?.second ?: 0L
@@ -746,6 +791,7 @@ private fun ComparisonDetailBanner(
         else -> "Mức chi tiêu giữ ổn định tương đương tháng trước."
     }
 
+    // Hiển thị thông điệp nhận xét chi tiêu trong thẻ kính mờ
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
@@ -760,6 +806,10 @@ private fun ComparisonDetailBanner(
     }
 }
 
+/**
+ * Hiển thị một thẻ chỉ số tài chính (KPI) dạng kính mờ gồm tiêu đề, biểu tượng tròn,
+ * số tiền nổi bật theo màu nhấn và dòng phụ chú bên dưới.
+ */
 @Composable
 private fun ReportKpiGlassCard(
     modifier: Modifier = Modifier,
@@ -771,6 +821,7 @@ private fun ReportKpiGlassCard(
     icon: ImageVector,
     hazeState: HazeState
 ) {
+    // Lấy bảng màu và dựng thẻ KPI kính mờ cho một chỉ số thu/chi/số dư
     val colors = MaterialTheme.spendlyColors
 
     GlassCard(
@@ -779,6 +830,7 @@ private fun ReportKpiGlassCard(
         shape = SpendlyShapeTokens.CardMedium,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
     ) {
+        // Hàng đầu gồm nhãn chỉ số và biểu tượng tròn theo màu nhấn
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -812,6 +864,7 @@ private fun ReportKpiGlassCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Giá trị số tiền nổi bật và dòng phụ chú mô tả trạng thái bên dưới
         Text(
             text = amount,
             style = SpendlyTextStyles.moneyMedium.copy(
@@ -835,6 +888,10 @@ private fun ReportKpiGlassCard(
     }
 }
 
+/**
+ * Hiển thị thẻ phân tích chi tiêu theo danh mục với biểu đồ Donut tương tác,
+ * thông tin tổng hợp ở tâm, danh sách chú giải lọc được và trạng thái rỗng khi chưa có dữ liệu.
+ */
 @Composable
 private fun CategoryDonutAnalyticsCard(
     categories: List<CategoryReportItem>,
@@ -844,6 +901,7 @@ private fun CategoryDonutAnalyticsCard(
     hazeState: HazeState,
     onCategorySelected: (Int) -> Unit
 ) {
+    // Lọc các danh mục có giá trị dương và chuẩn hóa chỉ số danh mục đang chọn
     val colors = MaterialTheme.spendlyColors
     val activeCategories = remember(categories) {
         categories.filter { it.sweepAngle > 0f || it.amount > 0L }
@@ -851,11 +909,13 @@ private fun CategoryDonutAnalyticsCard(
     val safeSelectedIndex = if (selectedIndex in activeCategories.indices) selectedIndex else -1
     val selectedCategory = activeCategories.getOrNull(safeSelectedIndex)
 
+    // Thẻ kính mờ phân tích chi tiêu theo danh mục bằng biểu đồ Donut
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
         contentPadding = PaddingValues(18.dp)
     ) {
+        // Hàng tiêu đề hiển thị danh mục đang lọc (hoặc gợi ý chạm) cùng viên thuốc tổng tiền
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -894,6 +954,7 @@ private fun CategoryDonutAnalyticsCard(
 
         Spacer(modifier = Modifier.height(18.dp))
 
+        // Hiển thị vòng tròn trống 0 đ khi chưa có khoản chi; ngược lại hiển thị Donut và bảng chú giải
         if (activeCategories.isEmpty()) {
             Row(
                 modifier = Modifier
@@ -939,6 +1000,7 @@ private fun CategoryDonutAnalyticsCard(
                 }
             }
         } else {
+            // Bố cục hai phần gồm biểu đồ Donut có nhãn ở tâm bên trái và danh sách chú giải bên phải
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1003,6 +1065,10 @@ private fun CategoryDonutAnalyticsCard(
     }
 }
 
+/**
+ * Vẽ biểu đồ Donut bo tròn đầu bằng Canvas có hiệu ứng mở rộng nét khi chọn lát cắt
+ * và xử lý cử chỉ chạm theo tọa độ cực để gọi [onSliceTapped].
+ */
 @Composable
 private fun InteractiveDonutChartCanvas(
     modifier: Modifier = Modifier,
@@ -1010,6 +1076,7 @@ private fun InteractiveDonutChartCanvas(
     selectedIndex: Int,
     onSliceTapped: (Int) -> Unit
 ) {
+    // Chuẩn hóa góc bắt đầu từ đỉnh 12 giờ (-90 độ) và góc quét tương ứng từng danh mục
     val gapDegrees = if (categories.size > 1) 7f else 0f
     val totalRawSweep = categories.sumOf { it.sweepAngle.toDouble() }.toFloat().coerceAtLeast(1f)
     val sliceAngles = remember(categories) {
@@ -1022,6 +1089,7 @@ private fun InteractiveDonutChartCanvas(
         }
     }
 
+    // Tạo hiệu ứng mở rộng độ dày nét mượt mà cho lát cắt đang được chọn
     val animatedStrokes = categories.indices.map { idx ->
         animateFloatAsState(
             targetValue = if (idx == selectedIndex) 25f else 19f,
@@ -1030,6 +1098,7 @@ private fun InteractiveDonutChartCanvas(
         ).value
     }
 
+    // Gắn nhận diện cử chỉ chạm theo bán kính và góc cực để xác định lát cắt người dùng bấm
     Canvas(
         modifier = modifier.pointerInput(categories, sliceAngles) {
             detectTapGestures { offset ->
@@ -1051,6 +1120,7 @@ private fun InteractiveDonutChartCanvas(
             }
         }
     ) {
+        // Tính khung vẽ nội tiếp để tránh cắt viền khi nét phóng to; vẽ tròn 360 độ nếu chỉ có 1 danh mục
         val baseStrokePx = 19.dp.toPx()
         val inset = 26.dp.toPx() / 2f
         val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
@@ -1071,6 +1141,7 @@ private fun InteractiveDonutChartCanvas(
             return@Canvas
         }
 
+        // Vẽ lần lượt các lát cắt bo tròn đầu có khoảng hở và làm mờ những lát không được chọn
         sliceAngles.forEachIndexed { index, (startAngle, rawSweep) ->
             val item = categories[index]
             val isDimmed = selectedIndex != -1 && selectedIndex != index
@@ -1092,6 +1163,10 @@ private fun InteractiveDonutChartCanvas(
     }
 }
 
+/**
+ * Hiển thị một dòng chú giải danh mục bên cạnh biểu đồ Donut gồm chấm màu, tên danh mục,
+ * tỷ lệ phần trăm, số tiền và trạng thái nổi bật hoặc làm mờ khi người dùng chọn lọc.
+ */
 @Composable
 private fun DonutLegendRow(
     color: Color,
@@ -1102,6 +1177,7 @@ private fun DonutLegendRow(
     isDimmed: Boolean,
     onClick: () -> Unit
 ) {
+    // Áp dụng độ mờ khi danh mục khác đang được chọn và dựng hàng chú giải bấm lọc được
     val colors = MaterialTheme.spendlyColors
     val alpha = if (isDimmed) 0.45f else 1f
 
@@ -1115,6 +1191,7 @@ private fun DonutLegendRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Cụm trái gồm chấm màu danh mục và tên danh mục; cụm phải hiển thị phần trăm và số tiền
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
@@ -1156,6 +1233,10 @@ private fun DonutLegendRow(
     }
 }
 
+/**
+ * Hiển thị thẻ biểu đồ đường xu hướng chi tiêu theo tháng vẽ đường cong mượt kèm vùng chuyển sắc
+ * trên Canvas, hỗ trợ chạm điểm hoặc nhấn mốc tháng bên dưới để xem chi tiết từng kỳ.
+ */
 @Composable
 private fun MonthlyTrendLineChartCard(
     points: List<Pair<String, Long>>,
@@ -1164,16 +1245,19 @@ private fun MonthlyTrendLineChartCard(
     hazeState: HazeState,
     onPointSelected: (Int) -> Unit
 ) {
+    // Kiểm tra có giá trị phát sinh dương hay không và giới hạn chỉ số mốc đang chọn trong vùng hợp lệ
     val colors = MaterialTheme.spendlyColors
     val hasValues = points.any { it.second > 0L }
     val safeIndex = selectedIndex.coerceIn(0, (points.size - 1).coerceAtLeast(0))
     val activePoint = points.getOrNull(safeIndex)
 
+    // Thẻ kính mờ chứa biểu đồ đường xu hướng chi tiêu theo từng kỳ
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
         contentPadding = PaddingValues(18.dp)
     ) {
+        // Hàng tiêu đề gồm biểu tượng đường xu hướng và viên thuốc số tiền của mốc đang chọn
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1233,6 +1317,7 @@ private fun MonthlyTrendLineChartCard(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Hiển thị trạng thái rỗng nếu có ít hơn 2 mốc hoặc toàn bộ giá trị bằng 0
         if (points.size < 2 || !hasValues) {
             Box(
                 modifier = Modifier
@@ -1251,6 +1336,7 @@ private fun MonthlyTrendLineChartCard(
                 )
             }
         } else {
+            // Tính mốc lớn nhất để tỷ lệ hóa trục tung và chuẩn bị bảng màu gradient cho đồ thị
             val maxAmount = points.maxOf { it.second }.coerceAtLeast(1L)
             val dividerColor = colors.divider.copy(alpha = 0.55f)
             val lineStart = colors.primaryLavender
@@ -1258,6 +1344,7 @@ private fun MonthlyTrendLineChartCard(
             val lineEnd = colors.sky
             val nodeRing = colors.surface
 
+            // Canvas vẽ đường cong xu hướng mượt, vùng phủ gradient và nhận diện chạm chọn điểm gần nhất
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1281,6 +1368,7 @@ private fun MonthlyTrendLineChartCard(
                 val chartH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
 
                 // Horizontal reference gridlines
+                // Vẽ 3 đường lưới tham chiếu ngang (đỉnh, giữa và đáy đồ thị)
                 for (i in 0..2) {
                     val y = topPad + (chartH * i / 2f)
                     drawLine(
@@ -1291,6 +1379,7 @@ private fun MonthlyTrendLineChartCard(
                     )
                 }
 
+                // Quy đổi danh sách số tiền từng tháng sang tọa độ điểm (x, y) trên Canvas
                 val coords = points.mapIndexed { index, (_, value) ->
                     val x = horizontalPad + (chartW * index / (points.size - 1).coerceAtLeast(1))
                     val ratio = (value.toFloat() / maxAmount.toFloat()).coerceIn(0f, 1f)
@@ -1298,6 +1387,7 @@ private fun MonthlyTrendLineChartCard(
                     Offset(x, y)
                 }
 
+                // Tạo đường cong cubic Bezier nối mượt các điểm và vùng khép kín bên dưới để tô gradient
                 val linePath = Path().apply {
                     moveTo(coords.first().x, coords.first().y)
                     for (i in 0 until coords.lastIndex) {
@@ -1338,6 +1428,7 @@ private fun MonthlyTrendLineChartCard(
                     )
                 )
 
+                // Vẽ chấm tròn tại từng mốc tháng kèm vòng hào quang cho điểm đang chọn
                 coords.forEachIndexed { index, pt ->
                     val isFocused = index == safeIndex
                     if (isFocused) {
@@ -1362,6 +1453,7 @@ private fun MonthlyTrendLineChartCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            // Hàng nhãn các mốc tháng bên dưới cho phép nhấn trực tiếp để chuyển điểm đang xem
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1392,6 +1484,7 @@ private fun MonthlyTrendLineChartCard(
                 }
             }
 
+            // Hiển thị dòng tóm tắt phần trăm biến động so với tháng trước khi có số liệu
             if (comparisonPercent != null) {
                 Spacer(modifier = Modifier.height(10.dp))
                 val isDown = comparisonPercent < 0f
@@ -1405,12 +1498,17 @@ private fun MonthlyTrendLineChartCard(
     }
 }
 
+/**
+ * Hiển thị thẻ biểu đồ cột chi tiêu theo từng thành viên kèm huy hiệu người chi nhiều nhất,
+ * tự động hỗ trợ cuộn ngang khi có nhiều hơn 5 thành viên.
+ */
 @Composable
 private fun MemberSpendingBarChartCard(
     members: List<MemberReportItem>,
     highestSpenderNote: String,
     hazeState: HazeState
 ) {
+    // Lấy bảng màu và dựng thẻ kính mờ hiển thị biểu đồ cột chi tiêu theo thành viên
     val colors = MaterialTheme.spendlyColors
 
     GlassCard(
@@ -1418,6 +1516,7 @@ private fun MemberSpendingBarChartCard(
         hazeState = hazeState,
         contentPadding = PaddingValues(18.dp)
     ) {
+        // Hàng tiêu đề kèm huy hiệu cúp ghi chú người chi tiêu cao nhất
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1457,6 +1556,7 @@ private fun MemberSpendingBarChartCard(
 
         Spacer(modifier = Modifier.height(18.dp))
 
+        // Hiển thị thông báo khi danh sách rỗng; ngược lại dựng các cột chi tiêu (cuộn ngang nếu > 5 người)
         if (members.isEmpty()) {
             Text(
                 text = "Chưa có dữ liệu chi tiêu theo thành viên.",
@@ -1482,6 +1582,7 @@ private fun MemberSpendingBarChartCard(
                 },
                 verticalAlignment = Alignment.Bottom
             ) {
+                // Tô gradient tím cho người chi nhiều nhất và gradient xanh mint-sky cho các thành viên còn lại
                 members.forEachIndexed { index, item ->
                     val isTopSpender = (maxAmount > 0L && item.amount == maxAmount) ||
                         (maxAmount == 0L && index == 0)
@@ -1504,6 +1605,10 @@ private fun MemberSpendingBarChartCard(
     }
 }
 
+/**
+ * Hiển thị một cột chi tiêu đơn lẻ của thành viên có hiệu ứng chuyển động chiều cao,
+ * kèm nhãn số tiền phía trên, thanh cột chuyển sắc và tên viết tắt phía dưới.
+ */
 @Composable
 private fun MemberBarColumn(
     name: String,
@@ -1512,6 +1617,7 @@ private fun MemberBarColumn(
     isHighlighted: Boolean,
     barBrush: Brush
 ) {
+    // Tạo hoạt ảnh chuyển đổi chiều cao cột mượt mà trong giới hạn 8% đến 100%
     val colors = MaterialTheme.spendlyColors
     val animatedRatio by animateFloatAsState(
         targetValue = heightRatio.coerceIn(0.08f, 1.0f),
@@ -1520,6 +1626,7 @@ private fun MemberBarColumn(
     )
     val maxBarHeight = 88.dp
 
+    // Sắp xếp dọc gồm nhãn số tiền trên đỉnh, thanh cột bo góc chuyển sắc và tên viết tắt bên dưới
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Bottom
@@ -1565,6 +1672,10 @@ private fun MemberBarColumn(
     }
 }
 
+/**
+ * Hiển thị hộp thoại xem trước báo cáo tài chính (tổng thu/chi/số dư, xu hướng, phân bổ danh mục
+ * và chi tiêu theo thành viên) cùng hai nút Sao chép và Chia sẻ.
+ */
 @Composable
 private fun ExportReportPreviewDialog(
     groupTitle: String,
@@ -1582,6 +1693,7 @@ private fun ExportReportPreviewDialog(
     onShareClicked: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Lấy bảng màu và ghi nhớ chuỗi báo cáo văn bản thuần để dùng khi sao chép hoặc chia sẻ
     val colors = MaterialTheme.spendlyColors
 
     val summaryText = remember(
@@ -1612,6 +1724,7 @@ private fun ExportReportPreviewDialog(
         )
     }
 
+    // Hộp thoại xem trước báo cáo chi tiết cùng hai nút Sao chép và Chia sẻ
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated,
@@ -1637,6 +1750,7 @@ private fun ExportReportPreviewDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Khối tóm tắt chỉ số thu/chi/số dư, phân bổ danh mục và chi tiêu từng thành viên
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1691,6 +1805,7 @@ private fun ExportReportPreviewDialog(
                     }
                 }
 
+                // Hàng nút hành động Sao chép vào bộ nhớ tạm và Chia sẻ ra ứng dụng khác
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1721,12 +1836,17 @@ private fun ExportReportPreviewDialog(
     )
 }
 
+/**
+ * Hiển thị một hàng thông số dạng nhãn bên trái và giá trị định dạng tiền bên phải
+ * trong hộp thoại xem trước báo cáo xuất.
+ */
 @Composable
 private fun SummaryMetricRow(
     label: String,
     value: String,
     valueColor: Color
 ) {
+    // Hiển thị một dòng thống kê gồm nhãn bên trái và giá trị định dạng tiền tệ bên phải
     val colors = MaterialTheme.spendlyColors
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1748,12 +1868,17 @@ private fun SummaryMetricRow(
     }
 }
 
+/**
+ * Hiển thị thanh điều hướng dưới dạng kính mờ kiểu cũ gồm 4 tab (Trang chủ, Lịch sử, Báo cáo, Cá nhân)
+ * khi bật cờ `showBottomBar`.
+ */
 @Composable
 private fun ReportLegacyGlassBottomBar(
     selectedTab: BottomNavTab,
     hazeState: HazeState,
     onTabSelected: (BottomNavTab) -> Unit
 ) {
+    // Dựng thanh điều hướng đáy dạng kính mờ gồm 4 tab chức năng chính
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -1771,6 +1896,7 @@ private fun ReportLegacyGlassBottomBar(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Khai báo 4 mục điều hướng và tô nổi nền viên thuốc cho tab đang được chọn
         val tabs = listOf(
             Triple(BottomNavTab.HOME, "Trang chủ", Icons.Rounded.Home),
             Triple(BottomNavTab.HISTORY, "Lịch sử", Icons.Rounded.History),
@@ -1822,6 +1948,10 @@ private fun ReportLegacyGlassBottomBar(
     }
 }
 
+/**
+ * Tạo chuỗi văn bản thuần tóm tắt đầy đủ báo cáo tài chính (thu, chi, số dư, biến động,
+ * danh mục và thành viên) để phục vụ sao chép hoặc chia sẻ ra ngoài.
+ */
 private fun buildReportSummaryPlainText(
     groupTitle: String,
     groupSubtitle: String,
@@ -1835,6 +1965,7 @@ private fun buildReportSummaryPlainText(
     members: List<MemberReportItem>,
     highestSpenderNote: String
 ): String {
+    // Ghép tiêu đề, các chỉ số thu chi, phân bổ danh mục và chi tiêu thành viên thành chuỗi văn bản thuần
     return buildString {
         appendLine("=== $groupTitle SPENDLY ($activeMonth) ===")
         appendLine(groupSubtitle)
@@ -1864,21 +1995,31 @@ private fun buildReportSummaryPlainText(
     }.trim()
 }
 
+/**
+ * Sao chép nội dung báo cáo tài chính vào bộ nhớ tạm (Clipboard) của hệ thống Android.
+ */
 private fun copyReportToClipboard(context: Context, text: String) {
+    // Lấy dịch vụ ClipboardManager hệ thống và ghi nội dung báo cáo vào bộ nhớ tạm
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
     clipboard?.setPrimaryClip(ClipData.newPlainText("Spendly Report", text))
 }
 
+/**
+ * Mở bảng chia sẻ hệ thống Android (`ACTION_SEND`) để gửi văn bản báo cáo;
+ * nếu không có ứng dụng hỗ trợ sẽ tự sao chép vào clipboard và thông báo Toast.
+ */
 private fun shareReportViaAndroidSheet(
     context: Context,
     monthLabel: String,
     summaryText: String
 ) {
+    // Khởi tạo Intent chia sẻ văn bản thuần kèm tiêu đề kỳ báo cáo
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_SUBJECT, "Báo cáo tài chính Spendly - $monthLabel")
         putExtra(Intent.EXTRA_TEXT, summaryText)
     }
+    // Mở bảng chọn ứng dụng chia sẻ; nếu thiết bị không hỗ trợ thì sao chép clipboard dự phòng
     try {
         context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ báo cáo tài chính"))
     } catch (_: Throwable) {
@@ -1891,13 +2032,23 @@ private fun shareReportViaAndroidSheet(
     }
 }
 
+/**
+ * Rút gọn nhãn tháng (ví dụ `"Tháng 11/2026"` thành `"T11/2026"`, giữ nguyên `"Tất cả"`)
+ * để hiển thị gọn trên chip chọn kỳ ở thanh tiêu đề.
+ */
 private fun compactMonthChipLabel(monthLabel: String): String {
+    // Giữ nguyên nhãn "Tất cả", còn dạng "Tháng MM/YYYY" thì rút gọn thành "TMM/YYYY"
     if (monthLabel.equals("Tất cả", ignoreCase = true)) return "Tất cả"
     val stripped = monthLabel.removePrefix("Tháng ").trim()
     return if (stripped.contains("/")) "T$stripped" else monthLabel
 }
 
+/**
+ * Định dạng trị tuyệt đối của giá trị phần trăm với tối đa 1 chữ số thập phân dùng dấu phẩy
+ * (bỏ phần thập phân nếu là số nguyên).
+ */
 private fun formatPercent(value: Float): String {
+    // Làm tròn trị tuyệt đối tới 1 chữ số thập phân, bỏ phần lẻ nếu nguyên và dùng dấu phẩy
     val rounded = (abs(value) * 10f).roundToInt() / 10f
     return if (rounded % 1f == 0f) {
         rounded.toInt().toString()
@@ -1906,7 +2057,12 @@ private fun formatPercent(value: Float): String {
     }
 }
 
+/**
+ * Định dạng tỷ lệ biến động so với tháng trước thành chuỗi nhãn đầy đủ kèm mũi tên tăng/giảm,
+ * hoặc trả về `null` nếu không có dữ liệu so sánh.
+ */
 private fun formatComparisonBadgeText(comparisonPercent: Float?): String? {
+    // Trả về null khi chưa có phần trăm, ngược lại ghép mũi tên tăng/giảm cùng mô tả kỳ trước
     if (comparisonPercent == null) return null
     val formatted = formatPercent(comparisonPercent)
     return when {
@@ -1916,7 +2072,12 @@ private fun formatComparisonBadgeText(comparisonPercent: Float?): String? {
     }
 }
 
+/**
+ * Định dạng tỷ lệ biến động thành chuỗi ngắn gọn kèm mũi tên (ví dụ `"↓ 12,5%"`)
+ * để hiển thị ở dòng phụ thẻ KPI Tổng chi, hoặc trả về `null`.
+ */
 private fun formatCompactDelta(comparisonPercent: Float?): String? {
+    // Định dạng gọn mức thay đổi phần trăm kèm mũi tên để hiển thị ở thẻ KPI Tổng chi
     if (comparisonPercent == null) return null
     val formatted = formatPercent(comparisonPercent)
     return when {
@@ -1926,15 +2087,25 @@ private fun formatCompactDelta(comparisonPercent: Float?): String? {
     }
 }
 
+/**
+ * Lọc lấy toàn bộ chữ số trong chuỗi tiền tệ đã định dạng và chuyển đổi sang kiểu `Long`
+ * (trả về `0L` nếu không phân tích được).
+ */
 private fun parseDigitsAmount(formatted: String): Long {
+    // Lọc bỏ ký tự định dạng, giữ lại chữ số và chuyển sang kiểu Long (mặc định 0L nếu lỗi)
     val digits = formatted.filter { it.isDigit() }
     return digits.toLongOrNull() ?: 0L
 }
 
+/**
+ * Tạo chuỗi dữ liệu xu hướng dự phòng gồm 5 kỳ gần nhất kết thúc ở [activeMonthLabel]
+ * dựa trên [currentTotal] khi chưa có dữ liệu xu hướng thực tế nhiều tháng.
+ */
 private fun buildSmartFallbackTrend(
     currentTotal: Long,
     activeMonthLabel: String
 ): List<Pair<String, Long>> {
+    // Tách số tháng từ nhãn kỳ báo cáo và sinh danh sách nhãn 5 tháng liên tiếp kết thúc ở kỳ hiện tại
     val currentMonthNum = activeMonthLabel
         .removePrefix("Tháng ")
         .substringBefore("/")
@@ -1947,6 +2118,7 @@ private fun buildSmartFallbackTrend(
         "T$m"
     }
 
+    // Trả về 5 mốc 0 đ nếu chưa có chi tiêu; ngược lại nội suy 4 kỳ trước theo hệ số mẫu làm tròn nghìn đồng
     if (currentTotal <= 0L) {
         return labels.map { it to 0L }
     }
@@ -1962,7 +2134,12 @@ private fun buildSmartFallbackTrend(
     }
 }
 
+/**
+ * Tạo danh sách dữ liệu phân bổ danh mục mẫu dùng làm dữ liệu dự phòng hoặc xem trước
+ * cho biểu đồ Donut khi danh sách truyền vào rỗng.
+ */
 private fun buildDefaultPreviewCategories(): List<CategoryReportItem> {
+    // Tạo 4 hạng mục chi tiêu mẫu kèm số tiền, tỷ lệ, góc quét và màu Spendly mặc định
     return listOf(
         CategoryReportItem(
             category = ExpenseCategory.OTHER,
@@ -2003,7 +2180,12 @@ private fun buildDefaultPreviewCategories(): List<CategoryReportItem> {
     )
 }
 
+/**
+ * Tạo danh sách chi tiêu theo thành viên mẫu dùng làm dữ liệu dự phòng hoặc xem trước
+ * cho biểu đồ cột khi chưa truyền dữ liệu thật.
+ */
 private fun buildDefaultPreviewMembers(): List<MemberReportItem> {
+    // Tạo danh sách 4 thành viên mẫu kèm tổng chi và tỷ lệ chiều cao cột mặc định
     return listOf(
         MemberReportItem("1", "Lê Văn Hùng", "Hùng", 850_000L, "850k", 1.0f),
         MemberReportItem("2", "Lý Việt Linh", "Linh", 330_000L, "330k", 0.39f),
@@ -2014,6 +2196,10 @@ private fun buildDefaultPreviewMembers(): List<MemberReportItem> {
 
 // ====================== PREVIEW ======================
 
+/**
+ * Xem trước màn hình Báo cáo & Thống kê ở chế độ giao diện sáng (Light Mode)
+ * với dữ liệu xu hướng 5 tháng và mức giảm -12,5%.
+ */
 @Preview(
     name = "14 · Báo cáo & Thống kê (Spendly Light)",
     showBackground = true,
@@ -2021,6 +2207,7 @@ private fun buildDefaultPreviewMembers(): List<MemberReportItem> {
 )
 @Composable
 fun FinancialReportScreenPreview() {
+    // Dựng bản xem trước màn hình báo cáo giao diện sáng với dữ liệu xu hướng giảm -12,5%
     Nhoms8Theme {
         FinancialReportScreen(
             monthlyTrendPoints = listOf(
@@ -2035,6 +2222,10 @@ fun FinancialReportScreenPreview() {
     }
 }
 
+/**
+ * Xem trước màn hình Báo cáo & Thống kê ở chế độ giao diện tối (Dark Mode)
+ * với xu hướng tăng +8,4% và hiển thị thanh điều hướng dưới.
+ */
 @Preview(
     name = "14b · Báo cáo & Thống kê (Dark Mode)",
     showBackground = true,
@@ -2043,6 +2234,7 @@ fun FinancialReportScreenPreview() {
 )
 @Composable
 private fun FinancialReportDarkPreview() {
+    // Dựng bản xem trước màn hình báo cáo giao diện tối với xu hướng tăng +8,4% và thanh điều hướng đáy
     SpendlyTheme(darkTheme = true) {
         FinancialReportScreen(
             monthlyTrendPoints = listOf(

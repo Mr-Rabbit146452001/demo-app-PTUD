@@ -42,14 +42,17 @@ fun SplashVideoScreen(
     onSplashFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lưu callback mới nhất và kiểm tra chế độ xem trước (Preview) của Android Studio
     val latestOnFinished by rememberUpdatedState(onSplashFinished)
     val isInspectionMode = LocalInspectionMode.current
 
+    // Ở chế độ Preview, bỏ qua MediaPlayer và hiển thị thẳng giao diện logo dự phòng
     if (isInspectionMode) {
         SplashFallbackContent(modifier = modifier)
         return
     }
 
+    // Khởi tạo ngữ cảnh, cờ hoàn tất một lần, trạng thái phát video và bộ giữ tài nguyên
     val context = LocalContext.current
     val finishedOnce = remember { AtomicBoolean(false) }
     var isVideoReady by remember { mutableStateOf(false) }
@@ -58,7 +61,11 @@ fun SplashVideoScreen(
     val mediaPlayerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
     val surfaceHolder = remember { arrayOfNulls<Surface>(1) }
 
+    /**
+     * Đảm bảo callback kết thúc màn hình Splash chỉ được gọi đúng một lần.
+     */
     fun finishOnce() {
+        // Dùng compareAndSet để tránh gọi trùng callback khi video kết thúc gần thời điểm timeout
         if (finishedOnce.compareAndSet(false, true)) {
             latestOnFinished()
         }
@@ -70,6 +77,7 @@ fun SplashVideoScreen(
         finishOnce()
     }
 
+    // Giải phóng MediaPlayer và Surface khi màn hình Splash rời khỏi cây giao diện
     DisposableEffect(Unit) {
         onDispose {
             runCatching {
@@ -86,6 +94,7 @@ fun SplashVideoScreen(
         }
     }
 
+    // Khung nền trắng toàn màn hình hiển thị video splash hoặc logo dự phòng khi gặp lỗi phát
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -95,6 +104,7 @@ fun SplashVideoScreen(
         if (hasPlaybackError) {
             SplashFallbackContent()
         } else {
+            // Nhúng TextureView để phát video splash, chỉ hiện rõ (alpha = 1f) khi khung hình đầu sẵn sàng
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()
@@ -105,10 +115,15 @@ fun SplashVideoScreen(
                         var latestVideoWidth = 0
                         var latestVideoHeight = 0
 
+                        /**
+                         * Tính và áp dụng ma trận co giãn tỷ lệ để video hiển thị vừa khung và căn giữa (fitCenter) trong TextureView.
+                         */
                         fun applyFitCenterTransform(viewWidth: Int, viewHeight: Int) {
+                            // Bỏ qua nếu kích thước view hoặc kích thước video chưa hợp lệ
                             if (viewWidth <= 0 || viewHeight <= 0 || latestVideoWidth <= 0 || latestVideoHeight <= 0) {
                                 return
                             }
+                            // So sánh tỷ lệ khung hình của view và video để tính hệ số co giãn giữ nguyên tỷ lệ
                             val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
                             val videoAspect = latestVideoWidth.toFloat() / latestVideoHeight.toFloat()
                             val (scaleX, scaleY) = if (videoAspect > viewAspect) {
@@ -116,22 +131,29 @@ fun SplashVideoScreen(
                             } else {
                                 (videoAspect / viewAspect) to 1f
                             }
+                            // Áp dụng ma trận co giãn quanh tâm TextureView
                             val matrix = Matrix().apply {
                                 setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
                             }
                             setTransform(matrix)
                         }
 
+                        // Lắng nghe vòng đời SurfaceTexture để khởi tạo, căn tỷ lệ và dọn dẹp trình phát video
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            /**
+                             * Khởi tạo Surface và MediaPlayer để nạp, cấu hình và phát bất đồng bộ video splash khi SurfaceTexture sẵn sàng.
+                             */
                             override fun onSurfaceTextureAvailable(
                                 surfaceTexture: SurfaceTexture,
                                 width: Int,
                                 height: Int
                             ) {
+                                // Giải phóng Surface cũ (nếu có) và gắn Surface mới từ SurfaceTexture
                                 runCatching { surfaceHolder[0]?.release() }
                                 val surface = Surface(surfaceTexture)
                                 surfaceHolder[0] = surface
 
+                                // Giải phóng MediaPlayer cũ và tạo trình phát mới trỏ tới tài nguyên raw/splash_screen
                                 runCatching {
                                     mediaPlayerHolder[0]?.release()
                                 }
@@ -140,49 +162,64 @@ fun SplashVideoScreen(
                                 mediaPlayerHolder[0] = player
 
                                 try {
+                                    // Cấu hình nguồn video, bề mặt hiển thị, tắt âm thanh và không lặp lại
                                     player.setDataSource(ctx, videoUri)
                                     player.setSurface(surface)
                                     player.isLooping = false
                                     player.setVolume(0f, 0f)
+                                    // Cập nhật ma trận fitCenter mỗi khi kích thước video được xác định
                                     player.setOnVideoSizeChangedListener { _, vWidth, vHeight ->
                                         latestVideoWidth = vWidth
                                         latestVideoHeight = vHeight
                                         applyFitCenterTransform(this@apply.width, this@apply.height)
                                     }
+                                    // Bật hiển thị ngay khi MediaPlayer bắt đầu xuất khung hình đầu tiên
                                     player.setOnInfoListener { _, what, _ ->
                                         if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                                             isVideoReady = true
                                         }
                                         false
                                     }
+                                    // Bắt đầu phát video sau khi chuẩn bị xong dữ liệu bất đồng bộ
                                     player.setOnPreparedListener { mp ->
                                         latestVideoWidth = mp.videoWidth
                                         latestVideoHeight = mp.videoHeight
                                         applyFitCenterTransform(this@apply.width, this@apply.height)
                                         mp.start()
                                     }
+                                    // Điều hướng rời màn hình Splash ngay khi video phát xong
                                     player.setOnCompletionListener {
                                         finishOnce()
                                     }
+                                    // Chuyển sang giao diện logo dự phòng nếu xảy ra lỗi phát video
                                     player.setOnErrorListener { _, _, _ ->
                                         hasPlaybackError = true
                                         true
                                     }
                                     player.prepareAsync()
                                 } catch (_: Throwable) {
+                                    // Bắt mọi ngoại lệ khởi tạo MediaPlayer để fallback an toàn
                                     hasPlaybackError = true
                                 }
                             }
 
+                            /**
+                             * Cập nhật lại ma trận căn giữa tỷ lệ video khi kích thước SurfaceTexture thay đổi.
+                             */
                             override fun onSurfaceTextureSizeChanged(
                                 surfaceTexture: SurfaceTexture,
                                 width: Int,
                                 height: Int
                             ) {
+                                // Tính toán và áp dụng lại tỷ lệ fitCenter theo kích thước bề mặt mới
                                 applyFitCenterTransform(width, height)
                             }
 
+                            /**
+                             * Dừng và giải phóng tài nguyên MediaPlayer cùng Surface khi SurfaceTexture bị hủy.
+                             */
                             override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                // Dừng phát và giải phóng an toàn MediaPlayer cùng Surface để tránh rò rỉ bộ nhớ
                                 runCatching {
                                     mediaPlayerHolder[0]?.let { mp ->
                                         if (mp.isPlaying) {
@@ -194,10 +231,15 @@ fun SplashVideoScreen(
                                 mediaPlayerHolder[0] = null
                                 runCatching { surfaceHolder[0]?.release() }
                                 surfaceHolder[0] = null
+                                // Trả về true để hệ thống tự giải phóng SurfaceTexture
                                 return true
                             }
 
+                            /**
+                             * Đánh dấu video đã sẵn sàng hiển thị ngay khi có khung hình mới được cập nhật trong lúc đang phát.
+                             */
                             override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) {
+                                // Dự phòng bật cờ sẵn sàng nếu sự kiện MEDIA_INFO_VIDEO_RENDERING_START chưa được gửi
                                 if (!isVideoReady && mediaPlayerHolder[0]?.isPlaying == true) {
                                     isVideoReady = true
                                 }
@@ -210,8 +252,12 @@ fun SplashVideoScreen(
     }
 }
 
+/**
+ * Giao diện dự phòng hiển thị logo Spendly căn giữa trên nền trắng khi ở chế độ xem trước hoặc khi phát video lỗi.
+ */
 @Composable
 private fun SplashFallbackContent(modifier: Modifier = Modifier) {
+    // Khung nền trắng toàn màn hình căn giữa logo ứng dụng Spendly
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -227,6 +273,9 @@ private fun SplashFallbackContent(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Bản xem trước giao diện dự phòng màn hình Splash nền trắng ở chế độ sáng.
+ */
 @Preview(
     name = "Splash Video Fallback · White",
     showBackground = true,
@@ -234,6 +283,7 @@ private fun SplashFallbackContent(modifier: Modifier = Modifier) {
 )
 @Composable
 private fun SplashVideoScreenPreview() {
+    // Dựng bản xem trước giao diện dự phòng trong chủ đề sáng của Spendly
     SpendlyTheme(darkTheme = false) {
         SplashFallbackContent()
     }

@@ -15,9 +15,15 @@ import com.example.nhoms8.ui.theme.SpendlyTheme
 import com.example.nhoms8.viewmodel.SpendTogetherViewModel
 
 class MainActivity : ComponentActivity() {
+    /**
+     * Khởi tạo Activity chính, bật chế độ hiển thị tràn viền (edge-to-edge)
+     * và gắn giao diện Compose [SpendTogetherApp] bên trong [SpendlyTheme].
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Khởi tạo vòng đời Activity và bật chế độ hiển thị tràn viền toàn màn hình
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Gắn cây giao diện Compose chính của ứng dụng bọc trong chủ đề SpendlyTheme
         setContent {
             SpendlyTheme {
                 SpendTogetherApp()
@@ -34,6 +40,7 @@ class MainActivity : ComponentActivity() {
 fun SpendTogetherApp(
     viewModel: SpendTogetherViewModel = viewModel()
 ) {
+    // Dựng bề mặt nền toàn màn hình và kết nối đồ thị điều hướng SpendlyNavHost với ViewModel chung
     Surface(modifier = Modifier.fillMaxSize()) {
         SpendlyNavHost(spendTogetherViewModel = viewModel)
     }
@@ -49,6 +56,7 @@ fun SpendTogetherApp(
 )
 @Composable
 fun SpendTogetherAppPreview() {
+    // Khởi chạy toàn bộ ứng dụng trong chủ đề SpendlyTheme để xem trước giao diện
     SpendlyTheme {
         SpendTogetherApp()
     }

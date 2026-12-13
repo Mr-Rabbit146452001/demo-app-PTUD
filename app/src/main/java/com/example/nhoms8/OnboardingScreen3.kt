@@ -66,9 +66,11 @@ fun OnboardingScreen3(
     onSkipClicked: () -> Unit = {},
     onGetStartedClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề và khởi tạo trạng thái hiệu ứng kính mờ
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Nền hữu cơ toàn màn hình chứa bố cục hướng dẫn bước cuối
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -83,6 +85,7 @@ fun OnboardingScreen3(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // TOP BAR
+            // Thanh trên cùng gồm nhãn thương hiệu Spendly và nút bỏ qua
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -90,6 +93,7 @@ fun OnboardingScreen3(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Nhãn thương hiệu ở góc trên bên trái
                 Box(
                     modifier = Modifier
                         .clip(SpendlyShapeTokens.Pill)
@@ -103,6 +107,7 @@ fun OnboardingScreen3(
                     )
                 }
 
+                // Nút bỏ qua để kết thúc phần hướng dẫn ngay
                 Text(
                     text = "Bỏ qua",
                     style = MaterialTheme.typography.labelLarge,
@@ -115,6 +120,7 @@ fun OnboardingScreen3(
             }
 
             // ARTWORK GLASS CARD
+            // Thẻ kính mờ hiển thị tranh minh họa báo cáo tài chính và dòng chú thích
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -124,6 +130,7 @@ fun OnboardingScreen3(
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Khung bo góc chứa tranh vẽ biểu đồ báo cáo
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -136,6 +143,7 @@ fun OnboardingScreen3(
                         )
                     }
 
+                    // Nhãn thông điệp kính mờ nằm nổi ở cạnh dưới thẻ
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -159,6 +167,7 @@ fun OnboardingScreen3(
             }
 
             // TEXT BLOCK
+            // Khối văn bản giới thiệu khả năng theo dõi biểu đồ và điều chỉnh ngân sách
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 6.dp)
@@ -193,12 +202,14 @@ fun OnboardingScreen3(
             }
 
             // FOOTER: DOTS + PRIMARY BUTTON
+            // Phần chân trang gồm chỉ báo bước 3/3 và nút bắt đầu sử dụng
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 20.dp)
             ) {
+                // Chỉ báo vị trí trang cuối cùng (chấm thứ ba kéo dài)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -226,6 +237,7 @@ fun OnboardingScreen3(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
+                // Nút hành động chính hoàn tất hướng dẫn và vào ứng dụng
                 SpendlyButton(
                     text = "Bắt đầu ngay",
                     onClick = onGetStartedClicked,
@@ -238,15 +250,21 @@ fun OnboardingScreen3(
     }
 }
 
+/**
+ * Vẽ tranh minh họa báo cáo tài chính trực quan bằng Canvas gồm thẻ thống kê trung tâm,
+ * biểu đồ vòng (donut), biểu đồ cột kết hợp đường xu hướng và các điểm sáng trang trí theo giao diện sáng/tối.
+ */
 @Composable
 private fun VisualAnalyticsArtwork(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng tranh minh họa thống kê và biểu đồ trực quan
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
+        // Vẽ nền chuyển sắc dọc thích ứng với giao diện sáng/tối
         drawRect(
             brush = Brush.verticalGradient(
                 colors = if (isDark) {
@@ -259,6 +277,7 @@ private fun VisualAnalyticsArtwork(
         )
 
         // Sparkle stars
+        // Vẽ 6 điểm sáng lấp lánh trang trí ở hai bên thẻ trung tâm
         val sparkles = listOf(
             Offset(w * 0.14f, h * 0.16f),
             Offset(w * 0.85f, h * 0.18f),
@@ -273,6 +292,7 @@ private fun VisualAnalyticsArtwork(
         }
 
         // Center analytics plinth card
+        // Vẽ lớp đổ bóng và khung thẻ thống kê đặt ở giữa màn hình
         val plinthWidth = w * 0.58f
         val plinthHeight = h * 0.76f
         val plinthLeft = (w - plinthWidth) / 2f
@@ -292,6 +312,7 @@ private fun VisualAnalyticsArtwork(
         )
 
         // Donut chart on top half
+        // Vẽ biểu đồ vòng gồm 3 cung màu biểu thị tỷ trọng chi tiêu ở nửa trên thẻ
         val pieCenter = Offset(w * 0.50f, h * 0.32f)
         val pieRadius = w * 0.17f
         val ringStroke = 14.dp.toPx()
@@ -325,6 +346,7 @@ private fun VisualAnalyticsArtwork(
         )
 
         // Bar columns + smooth trend line on bottom half
+        // Vẽ 4 cột biểu đồ với chiều cao và màu sắc đại diện từng hạng mục
         val barBaseY = h * 0.76f
         val barWidths = w * 0.08f
         val bars = listOf(
@@ -342,6 +364,7 @@ private fun VisualAnalyticsArtwork(
             )
         }
 
+        // Vẽ đường cong xu hướng màu san hô chạy phía trên các cột biểu đồ
         val trendPath = Path().apply {
             moveTo(w * 0.35f, barBaseY - h * 0.13f)
             cubicTo(
@@ -357,6 +380,7 @@ private fun VisualAnalyticsArtwork(
         )
 
         // Outer glowing frame
+        // Vẽ khung viền sáng bao ngoài tạo hiệu ứng nổi cho thẻ báo cáo
         val frameW = w * 0.66f
         val frameH = h * 0.74f
         drawRoundRect(
@@ -369,6 +393,9 @@ private fun VisualAnalyticsArtwork(
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 3 ở chế độ giao diện sáng.
+ */
 @Preview(
     name = "04 · Onboarding 3 Spendly (Light)",
     showBackground = true,
@@ -376,11 +403,15 @@ private fun VisualAnalyticsArtwork(
 )
 @Composable
 fun OnboardingScreen3Preview() {
+    // Hiển thị màn hình hướng dẫn 3 trong chủ đề giao diện sáng
     SpendlyTheme(darkTheme = false) {
         OnboardingScreen3()
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 3 ở chế độ giao diện tối.
+ */
 @Preview(
     name = "04 · Onboarding 3 Spendly (Dark)",
     showBackground = true,
@@ -388,6 +419,7 @@ fun OnboardingScreen3Preview() {
 )
 @Composable
 fun OnboardingScreen3DarkPreview() {
+    // Hiển thị màn hình hướng dẫn 3 trong chủ đề giao diện tối
     SpendlyTheme(darkTheme = true) {
         OnboardingScreen3()
     }

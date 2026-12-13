@@ -113,10 +113,12 @@ fun ProfileScreen(
     linkedBankSummary: String? = null,
     onLinkBankClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề, khởi tạo trạng thái kính mờ và công tắc thông báo cục bộ
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
     var notificationEnabled by remember { mutableStateOf(true) }
 
+    // Nền hữu cơ chứa nội dung cuộn dọc và thanh điều hướng dưới
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -133,6 +135,7 @@ fun ProfileScreen(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // 1. HEADER
+                // Phần tiêu đề màn hình cá nhân và dòng mô tả phụ
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -156,6 +159,7 @@ fun ProfileScreen(
                 }
 
                 // 2. HERO USER PROFILE GRADIENT CARD
+                // Thẻ hồ sơ người dùng nền gradient gồm ảnh đại diện, tên, phụ đề và nút chỉnh sửa
                 GradientCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(18.dp)
@@ -177,6 +181,7 @@ fun ProfileScreen(
                                     .border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
+                                // Phân giải nguồn ảnh đại diện; nếu không có ảnh thì hiển thị chữ viết tắt
                                 val avatarModel = remember(userAvatarUrl) {
                                     resolveProfileAvatarModel(userAvatarUrl)
                                 }
@@ -200,6 +205,7 @@ fun ProfileScreen(
 
                             Spacer(modifier = Modifier.width(14.dp))
 
+                            // Cột hiển thị tên và thông tin phụ của người dùng
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = userName,
@@ -221,6 +227,7 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.width(10.dp))
 
+                        // Nút tròn mở màn hình chỉnh sửa thông tin cá nhân
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -241,6 +248,7 @@ fun ProfileScreen(
                 }
 
                 // 3. TÀI CHÍNH CÁ NHÂN (PERSONAL FINANCE SHORTCUTS)
+                // Thẻ kính mờ chứa các lối tắt quản lý lịch sử, ngân sách, công nợ và ngân hàng liên kết
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -295,6 +303,7 @@ fun ProfileScreen(
                 }
 
                 // 4. NHÓM ĐANG HOẠT ĐỘNG
+                // Thẻ hiển thị nhóm chi tiêu hiện tại kèm nút chuyển đổi nhóm
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -329,6 +338,7 @@ fun ProfileScreen(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
+                            // Cột hiển thị tên nhóm và số lượng thành viên hoạt động
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = groupName,
@@ -350,6 +360,7 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
+                        // Nút viên thuốc để chọn hoặc chuyển sang nhóm khác
                         Box(
                             modifier = Modifier
                                 .clip(SpendlyShapeTokens.Pill)
@@ -367,6 +378,7 @@ fun ProfileScreen(
                 }
 
                 // 5. TÙY CHỈNH
+                // Thẻ thiết lập thông báo giao dịch, giao diện sáng/tối và đơn vị tiền tệ
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -416,6 +428,7 @@ fun ProfileScreen(
                             }
                         }
 
+                        // Công tắc bật/tắt thông báo khi phát sinh giao dịch mới
                         Switch(
                             checked = notificationEnabled,
                             onCheckedChange = { notificationEnabled = it },
@@ -452,6 +465,7 @@ fun ProfileScreen(
                 }
 
                 // 6. BẢO MẬT & HỖ TRỢ
+                // Thẻ tùy chọn bảo mật tài khoản, trung tâm trợ giúp và nút đăng xuất
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -493,6 +507,7 @@ fun ProfileScreen(
                     )
                 }
 
+                // Chừa khoảng đệm cuối phù hợp khi dùng bottom bar tích hợp hoặc bottom bar ngoài
                 if (showBottomBar) {
                     Spacer(modifier = Modifier.height(14.dp))
                 } else {
@@ -501,6 +516,7 @@ fun ProfileScreen(
                 }
             }
 
+            // Hiển thị thanh điều hướng dưới khi màn hình tự quản lý thanh tab
             if (showBottomBar) {
                 ProfileLavenderBottomNavBar(
                     selectedTab = BottomNavTab.PROFILE,
@@ -512,8 +528,12 @@ fun ProfileScreen(
     }
 }
 
+/**
+ * Hiển thị tiêu đề phân mục dạng chữ nhỏ in đậm màu tím Lavender trong các thẻ cài đặt.
+ */
 @Composable
 private fun SectionCaption(text: String) {
+    // Lấy bảng màu hiện tại và hiển thị tiêu đề phân mục in đậm
     val colors = MaterialTheme.spendlyColors
     Text(
         text = text,
@@ -525,8 +545,12 @@ private fun SectionCaption(text: String) {
     )
 }
 
+/**
+ * Hiển thị đường kẻ ngang mảnh phân tách giữa các mục cài đặt trong cùng một thẻ.
+ */
 @Composable
 private fun ProfileSectionDivider() {
+    // Lấy bảng màu chủ đề và vẽ đường kẻ mảnh phân tách các mục trong thẻ
     val colors = MaterialTheme.spendlyColors
     HorizontalDivider(
         modifier = Modifier.padding(vertical = 12.dp),
@@ -535,6 +559,10 @@ private fun ProfileSectionDivider() {
     )
 }
 
+/**
+ * Hiển thị một dòng tùy chọn có thể nhấn trong màn hình cá nhân, gồm biểu tượng nền bo góc,
+ * tiêu đề, mô tả phụ tùy chọn và mũi tên điều hướng bên phải.
+ */
 @Composable
 private fun ProfileMenuRow(
     icon: ImageVector,
@@ -545,6 +573,7 @@ private fun ProfileMenuRow(
     onClick: () -> Unit,
     titleColor: Color = MaterialTheme.spendlyColors.textPrimary
 ) {
+    // Lấy bảng màu chủ đề và dựng hàng tùy chọn có thể nhấn
     val colors = MaterialTheme.spendlyColors
     Row(
         modifier = Modifier
@@ -559,6 +588,7 @@ private fun ProfileMenuRow(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
         ) {
+            // Hộp nền bo góc chứa biểu tượng đại diện cho mục cài đặt
             Box(
                 modifier = Modifier
                     .size(38.dp)
@@ -576,6 +606,7 @@ private fun ProfileMenuRow(
 
             Spacer(modifier = Modifier.width(12.dp))
 
+            // Cột hiển thị tiêu đề chính và dòng mô tả phụ nếu có dữ liệu
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -599,6 +630,7 @@ private fun ProfileMenuRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
+        // Biểu tượng mũi tên chỉ hướng sang màn hình chi tiết
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
@@ -608,12 +640,17 @@ private fun ProfileMenuRow(
     }
 }
 
+/**
+ * Hiển thị thanh điều hướng dưới dạng kính mờ gồm 4 tab (Trang chủ, Lịch sử, Báo cáo, Cá nhân)
+ * cho màn hình cá nhân.
+ */
 @Composable
 private fun ProfileLavenderBottomNavBar(
     selectedTab: BottomNavTab,
     hazeState: HazeState,
     onTabSelected: (BottomNavTab) -> Unit
 ) {
+    // Lấy bảng màu và bố trí thanh điều hướng kính mờ gồm 4 tab chính
     val colors = MaterialTheme.spendlyColors
     Box(
         modifier = Modifier
@@ -670,6 +707,10 @@ private fun ProfileLavenderBottomNavBar(
     }
 }
 
+/**
+ * Hiển thị một mục tab trong thanh điều hướng dưới với biểu tượng theo trạng thái chọn,
+ * nền viên thuốc nổi bật khi được chọn và nhãn văn bản.
+ */
 @Composable
 private fun ProfileNavItem(
     title: String,
@@ -679,6 +720,7 @@ private fun ProfileNavItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Tính màu biểu tượng và nền viên thuốc theo trạng thái được chọn cùng chế độ sáng/tối
     val colors = MaterialTheme.spendlyColors
     val activeColor = if (colors.isDark) colors.primaryLavender else colors.deepLavender
     val tint = if (selected) activeColor else colors.textMuted
@@ -687,8 +729,10 @@ private fun ProfileNavItem(
     } else {
         Color.Transparent
     }
+    // Khởi tạo nguồn tương tác để nhấn tab mượt không hiện hiệu ứng ripple
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Bố cục cột chứa biểu tượng trong khung viên thuốc và nhãn tab bên dưới
     Column(
         modifier = modifier
             .clip(SpendlyShapeTokens.CardMedium)
@@ -729,6 +773,9 @@ private fun ProfileNavItem(
     }
 }
 
+/**
+ * Xem trước màn hình cá nhân và cài đặt ở chế độ giao diện sáng.
+ */
 @Preview(
     name = "15 · Cá nhân & cài đặt Spendly (Light)",
     showBackground = true,
@@ -736,6 +783,7 @@ private fun ProfileNavItem(
 )
 @Composable
 fun ProfileScreenPreview() {
+    // Xem trước màn hình cá nhân ở chế độ sáng kèm dòng tóm tắt công nợ mẫu
     SpendlyTheme(darkTheme = false) {
         ProfileScreen(
             personalDebtsSummary = "Bạn đang được trả 637.500 đ"
@@ -743,6 +791,9 @@ fun ProfileScreenPreview() {
     }
 }
 
+/**
+ * Xem trước màn hình cá nhân và cài đặt ở chế độ giao diện tối.
+ */
 @Preview(
     name = "15 · Cá nhân & cài đặt Spendly (Dark)",
     showBackground = true,
@@ -750,6 +801,7 @@ fun ProfileScreenPreview() {
 )
 @Composable
 fun ProfileScreenDarkPreview() {
+    // Xem trước màn hình cá nhân ở chế độ tối kèm dòng tóm tắt công nợ mẫu
     SpendlyTheme(darkTheme = true) {
         ProfileScreen(
             personalDebtsSummary = "Bạn đang nợ 232.500 đ"

@@ -83,6 +83,7 @@ fun SplitBillScreen(
     onCalculatorClicked: () -> Unit = {},
     onConfirmSplitClicked: (selectedCount: Int, perPersonAmount: Long) -> Unit = { _, _ -> }
 ) {
+    // Trạng thái chế độ chia tiền đang chọn (mặc định là chia đều)
     var selectedMode by remember { mutableStateOf(SplitMode.EQUAL) }
 
     // Danh sách 4 thành viên chính thức của Nhóm 08 tham gia chia tiền
@@ -95,6 +96,7 @@ fun SplitBillScreen(
         )
     }
 
+    // Lưu danh sách thành viên cục bộ khi màn hình không nhận trạng thái điều khiển từ ngoài
     var localMembersList by remember(splitMembers) {
         mutableStateOf(splitMembers ?: defaultMembers)
     }
@@ -104,6 +106,7 @@ fun SplitBillScreen(
     val selectedMembersCount = currentMembersList.count { it.isSelected }
     val perPersonAmount = if (selectedMembersCount > 0) totalAmount / selectedMembersCount else 0L
 
+    // Định dạng số tiền mỗi người và tổng khoản chi theo chuẩn phân cách dấu chấm VND
     val formatter = remember { DecimalFormat("#,###") }
     val formattedPerPerson = "${formatter.format(perPersonAmount).replace(',', '.')} đ"
     val formattedTotal = "${formatter.format(totalAmount).replace(',', '.')} đ"
@@ -248,6 +251,7 @@ fun SplitBillScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        // Duyệt 3 chế độ chia và cập nhật tab đang chọn khi người dùng chạm
                         SplitMode.entries.forEach { mode ->
                             val isSelected = selectedMode == mode
                             val tabBg = if (isSelected) forestGreenDark else Color.Transparent
@@ -401,6 +405,7 @@ fun SplitBillScreen(
                     Column(
                         modifier = Modifier.fillMaxWidth()
                     ) {
+                        // Hiển thị từng thành viên kèm xử lý bật/tắt tham gia chia tiền
                         currentMembersList.forEachIndexed { index, member ->
                             SplitMemberRow(
                                 member = member,
@@ -408,6 +413,7 @@ fun SplitBillScreen(
                                 forestGreenDark = forestGreenDark,
                                 pillBoxBg = pillBoxBg,
                                 onToggleSelect = {
+                                    // Ưu tiên gọi callback từ ngoài; nếu không có thì tự đảo trạng thái cục bộ
                                     if (onToggleMember != null) {
                                         onToggleMember(member.id)
                                     } else {
@@ -418,6 +424,7 @@ fun SplitBillScreen(
                                 }
                             )
 
+                            // Đường kẻ phân cách giữa các hàng thành viên
                             if (index < currentMembersList.size - 1) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 10.dp),
@@ -432,6 +439,7 @@ fun SplitBillScreen(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // ---------- 6. Nút hành động chính: Xác nhận chia tiền ----------
+                // Gửi số lượng thành viên được chọn và số tiền mỗi người về callback xác nhận
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -483,6 +491,7 @@ private fun SplitMemberRow(
     pillBoxBg: Color,
     onToggleSelect: () -> Unit
 ) {
+    // Hàng thành viên cho phép chạm toàn dòng để bật/tắt trạng thái tham gia chia tiền
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -550,6 +559,7 @@ private fun SplitMemberRow(
                 .padding(horizontal = 14.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
+            // Hiển thị phần tiền cần trả nếu được chọn, ngược lại hiển thị 0 đ màu xám nhạt
             Text(
                 text = if (member.isSelected) displayAmount else "0 đ",
                 fontSize = 13.5.sp,
@@ -572,6 +582,7 @@ private fun ArrowBackIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng mũi tên quay lại bằng đường thẳng ngang và đầu mũi tên hướng trái
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -581,6 +592,7 @@ private fun ArrowBackIcon(
             join = StrokeJoin.Round
         )
 
+        // Thân ngang của mũi tên
         drawLine(
             color = color,
             start = Offset(w * 0.82f, h * 0.50f),
@@ -589,6 +601,7 @@ private fun ArrowBackIcon(
             cap = StrokeCap.Round
         )
 
+        // Đầu mũi tên hướng sang trái
         val arrowHead = Path().apply {
             moveTo(w * 0.44f, h * 0.26f)
             lineTo(w * 0.18f, h * 0.50f)
@@ -606,6 +619,7 @@ private fun CalculatorIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng máy tính bỏ túi dạng viền gồm khung, màn hình và 4 nút bấm
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -649,6 +663,7 @@ private fun CheckCircleSmallIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng dấu tích nằm bên trong vòng tròn viền
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -658,6 +673,7 @@ private fun CheckCircleSmallIcon(
             join = StrokeJoin.Round
         )
 
+        // Vòng tròn viền bao quanh dấu tích
         drawCircle(
             color = color,
             radius = w * 0.42f,
@@ -665,6 +681,7 @@ private fun CheckCircleSmallIcon(
             style = stroke
         )
 
+        // Đường gấp khúc dấu tích ở giữa vòng tròn
         val check = Path().apply {
             moveTo(w * 0.32f, h * 0.50f)
             lineTo(w * 0.46f, h * 0.64f)
@@ -682,6 +699,7 @@ private fun TwoPeopleIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng nhóm hai người gồm nhân vật chính phía trước và nhân vật phụ phía sau
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -729,6 +747,7 @@ private fun CheckmarkWhiteIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ dấu tích xác nhận dạng đường gấp khúc bo tròn đầu nét
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -738,6 +757,7 @@ private fun CheckmarkWhiteIcon(
             join = StrokeJoin.Round
         )
 
+        // Tạo đường chữ V của dấu tích và vẽ theo màu truyền vào
         val check = Path().apply {
             moveTo(w * 0.22f, h * 0.52f)
             lineTo(w * 0.44f, h * 0.74f)
@@ -748,6 +768,9 @@ private fun CheckmarkWhiteIcon(
 }
 
 // ====================== PREVIEW ======================
+/**
+ * Bản xem trước màn hình Chia tiền nhóm với dữ liệu mặc định trong chủ đề Nhoms8Theme.
+ */
 @Preview(
     name = "11 · Chia tiền nhóm (SpendTogether)",
     showBackground = true,
@@ -755,6 +778,7 @@ private fun CheckmarkWhiteIcon(
 )
 @Composable
 fun SplitBillScreenPreview() {
+    // Khởi tạo bản xem trước màn hình chia tiền với dữ liệu mặc định trong Nhoms8Theme
     Nhoms8Theme {
         SplitBillScreen()
     }

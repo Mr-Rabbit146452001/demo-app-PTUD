@@ -61,9 +61,11 @@ import dev.chrisbanes.haze.rememberHazeState
  */
 @Composable
 fun WelcomeScreen() {
+    // Lấy bảng màu chủ đề Spendly hiện tại và trạng thái làm mờ kính Haze
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Khởi tạo hiệu ứng nhấp nháy độ mờ lặp vô hạn cho dòng trạng thái ở chân trang
     val infiniteTransition = rememberInfiniteTransition(label = "pulse_loading")
     val loadingAlpha by infiniteTransition.animateFloat(
         initialValue = 0.45f,
@@ -75,6 +77,7 @@ fun WelcomeScreen() {
         label = "alpha_anim"
     )
 
+    // Dựng nền hữu cơ kính mờ và bố cục dọc chia đều 3 cụm nội dung chính
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -91,6 +94,7 @@ fun WelcomeScreen() {
             Spacer(modifier = Modifier.height(16.dp))
 
             // 1. BRAND HEADER
+            // Hiển thị logo ứng dụng, tên thương hiệu Spendly và thông điệp giới thiệu
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
                     painter = painterResource(id = R.drawable.spendly_app_logo),
@@ -119,6 +123,7 @@ fun WelcomeScreen() {
             }
 
             // 2. CENTER ARTWORK GLASS CARD
+            // Thẻ kính mờ trung tâm chứa bức tranh cắt giấy minh họa và thanh khẩu hiệu nổi
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -128,6 +133,7 @@ fun WelcomeScreen() {
                 contentPadding = PaddingValues(16.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Khung bo góc chứa tranh minh họa phong cảnh vẽ bằng Canvas
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -140,6 +146,7 @@ fun WelcomeScreen() {
                         )
                     }
 
+                    // Dải kính mờ dạng viên thuốc neo ở đáy khung tranh hiển thị khẩu hiệu minh bạch
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -163,6 +170,7 @@ fun WelcomeScreen() {
             }
 
             // 3. FOOTER STATUS
+            // Khu vực chân trang áp dụng hiệu ứng nhịp sáng nhắc người dùng chạm để bắt đầu
             Column(
                 modifier = Modifier
                     .padding(bottom = 24.dp)
@@ -187,15 +195,22 @@ fun WelcomeScreen() {
     }
 }
 
+/**
+ * Vẽ tranh minh họa phong cảnh cắt giấy tông tím lavender và xanh bạc hà bằng Canvas
+ * (bầu trời chuyển sắc, mặt trời/trăng, các lớp đồi, con đường, cây và biểu tượng ví/xu),
+ * tự điều chỉnh bảng màu theo giao diện sáng hoặc tối.
+ */
 @Composable
 private fun LavenderPaperCutArtwork(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Vẽ tranh cắt giấy nhiều lớp trên Canvas với bảng màu thích ứng sáng/tối
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
+        // Tô nền bầu trời chuyển sắc dọc từ đỉnh xuống đáy
         val skyTop = if (isDark) Color(0xFF28223D) else Color(0xFFEDE6FA)
         val skyBottom = if (isDark) Color(0xFF1C2B3B) else Color(0xFFDCEEF8)
         drawRect(
@@ -204,6 +219,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Glowing sun / moon orb
+        // Vẽ khối mặt trời hoặc mặt trăng phát sáng bằng gradient tỏa tròn
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -218,6 +234,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Distant lavender ridge
+        // Vẽ lớp đồi tím phía xa bằng đường cong Bezier
         val distantHill = Path().apply {
             moveTo(0f, h * 0.45f)
             cubicTo(w * 0.28f, h * 0.36f, w * 0.70f, h * 0.43f, w, h * 0.35f)
@@ -231,6 +248,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Mid ridge in indigo-lavender
+        // Vẽ lớp đồi trung cảnh sắc tím chàm chồng lên đồi xa
         val midHill = Path().apply {
             moveTo(0f, h * 0.56f)
             cubicTo(w * 0.34f, h * 0.47f, w * 0.66f, h * 0.60f, w, h * 0.50f)
@@ -244,6 +262,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Winding sky-mint path
+        // Vẽ con đường uốn lượn màu xanh bạc hà chạy từ đồi giữa về cạnh dưới
         val pathRoad = Path().apply {
             moveTo(w * 0.48f, h * 0.55f)
             cubicTo(w * 0.42f, h * 0.66f, w * 0.58f, h * 0.78f, w * 0.49f, h)
@@ -257,6 +276,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Foreground mint hill
+        // Vẽ lớp đồi tiền cảnh xanh bạc hà che phần chân đường
         val foreHill = Path().apply {
             moveTo(0f, h * 0.66f)
             cubicTo(w * 0.38f, h * 0.74f, w * 0.72f, h * 0.68f, w, h * 0.78f)
@@ -270,6 +290,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Stylised lavender tree on left
+        // Vẽ thân cây và hai tán tròn chồng nhau tạo cây cách điệu bên trái
         drawLine(
             color = if (isDark) Color(0xFF9E8BD6) else SpendlyLavenderDeep,
             start = Offset(w * 0.25f, h * 0.48f),
@@ -289,6 +310,7 @@ private fun LavenderPaperCutArtwork(
         )
 
         // Floating wallet / coin tokens on meadow
+        // Vẽ biểu tượng chiếc ví bo góc và đồng xu vàng trang trí phía bên phải
         drawRoundRect(
             color = Color.White.copy(alpha = if (isDark) 0.20f else 0.72f),
             topLeft = Offset(w * 0.62f, h * 0.58f),
@@ -303,6 +325,9 @@ private fun LavenderPaperCutArtwork(
     }
 }
 
+/**
+ * Xem trước màn hình Chào mừng Spendly ở chế độ giao diện sáng (Light Mode).
+ */
 @Preview(
     name = "01 · Màn hình chào Spendly (Light)",
     showBackground = true,
@@ -310,11 +335,15 @@ private fun LavenderPaperCutArtwork(
 )
 @Composable
 fun WelcomeScreenPreview() {
+    // Hiển thị bản xem trước màn hình chào mừng ở chế độ giao diện sáng
     SpendlyTheme(darkTheme = false) {
         WelcomeScreen()
     }
 }
 
+/**
+ * Xem trước màn hình Chào mừng Spendly ở chế độ giao diện tối (Dark Mode).
+ */
 @Preview(
     name = "01 · Màn hình chào Spendly (Dark)",
     showBackground = true,
@@ -322,6 +351,7 @@ fun WelcomeScreenPreview() {
 )
 @Composable
 fun WelcomeScreenDarkPreview() {
+    // Hiển thị bản xem trước màn hình chào mừng ở chế độ giao diện tối
     SpendlyTheme(darkTheme = true) {
         WelcomeScreen()
     }

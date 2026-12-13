@@ -166,9 +166,11 @@ fun HomeScreen(
     onRefreshBankClicked: () -> Unit = {},
     onManageBankClicked: () -> Unit = {}
 ) {
+    // Khởi tạo trạng thái kính mờ Haze và tab đang chọn của thanh điều hướng nội bộ
     val hazeState = rememberHazeState()
     var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
 
+    // Bố cục toàn màn hình trên nền hữu cơ, gồm vùng nội dung cuộn và thanh điều hướng đáy tùy chọn
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -224,11 +226,13 @@ fun HomeScreen(
                 }
             }
 
+            // Hiển thị thanh điều hướng đáy nội bộ nếu màn hình tự quản lý thanh tab
             if (showBottomBar) {
                 HomeLegacyLavenderBottomBar(
                     selectedTab = selectedTab,
                     hazeState = hazeState,
                     onTabSelected = {
+                        // Cập nhật tab đang chọn cục bộ và báo sự kiện ra màn hình cha
                         selectedTab = it
                         onNavTabSelected(it)
                     }
@@ -238,6 +242,9 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Phần tiêu đề chào mừng đầu trang gồm ảnh đại diện viết tắt, lời chào người dùng và nút thông báo kính mờ.
+ */
 @Composable
 private fun HomeGreetingHeader(
     userName: String,
@@ -245,16 +252,19 @@ private fun HomeGreetingHeader(
     hazeState: HazeState,
     onNotificationClicked: () -> Unit
 ) {
+    // Lấy bảng màu theme và tạo dải màu chuyển sắc cho hình đại diện tròn
     val colors = MaterialTheme.spendlyColors
     val avatarGradient = Brush.linearGradient(
         colors = listOf(SpendlyLavender, SpendlyLavenderDeep, SpendlyIndigo)
     )
 
+    // Hàng tiêu đề gồm cụm avatar + lời chào bên trái và nút chuông thông báo bên phải
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Cụm ảnh đại diện viết tắt và lời chào người dùng
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
@@ -288,6 +298,7 @@ private fun HomeGreetingHeader(
 
         Spacer(modifier = Modifier.width(10.dp))
 
+        // Nút mở màn hình thông báo dạng hình tròn kính mờ
         Box(
             modifier = Modifier
                 .size(44.dp)
@@ -309,6 +320,9 @@ private fun HomeGreetingHeader(
     }
 }
 
+/**
+ * Thẻ số dư MockBank nổi bật dạng chuyển sắc: hiển thị số dư VND/Token có nút ẩn hiện, thông tin chủ tài khoản và nút quản lý/nạp thẻ hoặc mời liên kết khi chưa kết nối.
+ */
 @Composable
 private fun MockBankHeroBalanceCard(
     bankAccountNumber: String,
@@ -319,9 +333,11 @@ private fun MockBankHeroBalanceCard(
     errorMessage: String?,
     onManageClicked: () -> Unit
 ) {
+    // Kiểm tra trạng thái đã liên kết tài khoản MockBank và lưu cờ ẩn/hiện số dư qua vòng đời
     val isLinked = bankAccountNumber.isNotBlank()
     var isBalanceHidden by rememberSaveable { mutableStateOf(false) }
 
+    // Thẻ chuyển sắc nổi bật cho phép chạm để đi tới màn hình quản lý/liên kết MockBank
     GradientCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -330,6 +346,7 @@ private fun MockBankHeroBalanceCard(
         contentPadding = PaddingValues(20.dp)
     ) {
         if (isLinked) {
+            // Xác định đã có dữ liệu số dư đồng bộ để quyết định cách hiển thị
             val hasSyncedBalance = bankBalanceVndFormatted.isNotBlank()
 
             // Header: Icon + tiêu đề MockBank + nút ẩn/hiện số dư
@@ -369,6 +386,7 @@ private fun MockBankHeroBalanceCard(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
+                // Cụm bên phải: vòng xoay tải khi đang đồng bộ và nút đảo trạng thái ẩn/hiện số dư
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -696,6 +714,7 @@ private fun MockBankHeroBalanceCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Nút kêu gọi hành động điều hướng sang màn hình liên kết tài khoản MockBank
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -731,6 +750,9 @@ private fun MockBankHeroBalanceCard(
     }
 }
 
+/**
+ * Lưới 2x2 các chức năng chính trên trang chủ gồm Thêm chi, Nạp thu, Đối soát và Báo cáo.
+ */
 @Composable
 private fun HomeQuickActionsGrid(
     hazeState: HazeState,
@@ -739,8 +761,10 @@ private fun HomeQuickActionsGrid(
     onSettlementClicked: () -> Unit,
     onReportsClicked: () -> Unit
 ) {
+    // Lấy bảng màu theme hiện tại cho khu vực lưới chức năng chính
     val colors = MaterialTheme.spendlyColors
 
+    // Cột chứa tiêu đề mục và 2 hàng ô chức năng kính mờ dạng lưới 2x2
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -751,6 +775,7 @@ private fun HomeQuickActionsGrid(
             color = colors.textPrimary
         )
 
+        // Hàng 1: Thêm khoản chi mới và Nạp tiền vào quỹ
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -777,6 +802,7 @@ private fun HomeQuickActionsGrid(
             )
         }
 
+        // Hàng 2: Đối soát công nợ và Báo cáo biểu đồ thu chi
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -805,6 +831,9 @@ private fun HomeQuickActionsGrid(
     }
 }
 
+/**
+ * Ô chức năng kính mờ có thể bấm gồm biểu tượng nổi bật, tiêu đề và mô tả ngắn.
+ */
 @Composable
 private fun QuickActionGlassTile(
     title: String,
@@ -816,6 +845,7 @@ private fun QuickActionGlassTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lấy bảng màu và hiển thị ô chức năng kính mờ có thể nhấn
     val colors = MaterialTheme.spendlyColors
     GlassCard(
         modifier = modifier
@@ -830,6 +860,7 @@ private fun QuickActionGlassTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Khung vuông bo góc chứa biểu tượng chức năng
             Box(
                 modifier = Modifier
                     .size(64.dp)
@@ -844,6 +875,7 @@ private fun QuickActionGlassTile(
                     modifier = Modifier.size(32.dp)
                 )
             }
+            // Tiêu đề chính và mô tả ngắn căn giữa phía dưới biểu tượng
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -874,12 +906,16 @@ private fun QuickActionGlassTile(
     }
 }
 
+/**
+ * Thanh điều hướng đáy kính mờ 4 tab (Trang chủ, Lịch sử, Báo cáo, Cá nhân) dùng khi hiển thị thanh điều hướng nội bộ.
+ */
 @Composable
 private fun HomeLegacyLavenderBottomBar(
     selectedTab: BottomNavTab,
     hazeState: HazeState,
     onTabSelected: (BottomNavTab) -> Unit
 ) {
+    // Lấy bảng màu và hiển thị thanh điều hướng nổi dạng kính mờ gồm 4 tab chính
     val colors = MaterialTheme.spendlyColors
     Box(
         modifier = Modifier
@@ -936,6 +972,9 @@ private fun HomeLegacyLavenderBottomBar(
     }
 }
 
+/**
+ * Một mục tab trong thanh điều hướng đáy với biểu tượng thay đổi theo trạng thái chọn và nền viên thuốc làm nổi bật.
+ */
 @Composable
 private fun LegacyBottomTabItem(
     title: String,
@@ -945,6 +984,7 @@ private fun LegacyBottomTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Tính màu biểu tượng, màu chữ và nền viên thuốc làm nổi bật khi tab đang được chọn
     val colors = MaterialTheme.spendlyColors
     val activeColor = if (colors.isDark) colors.primaryLavender else colors.deepLavender
     val tint = if (selected) activeColor else colors.textMuted
@@ -955,6 +995,7 @@ private fun LegacyBottomTabItem(
     }
     val interactionSource = remember { MutableInteractionSource() }
 
+    // Mục tab bấm được không hiệu ứng gợn sóng, gồm biểu tượng trong nền viên thuốc và nhãn tab
     Column(
         modifier = modifier
             .clip(CardMedium)
@@ -995,6 +1036,9 @@ private fun LegacyBottomTabItem(
     }
 }
 
+/**
+ * Bản xem trước màn hình trang chủ Spendly V2 ở chế độ sáng kèm dữ liệu MockBank và quỹ mẫu.
+ */
 @Preview(
     name = "07 · Trang chủ Spendly V2 (Light)",
     showBackground = true,
@@ -1002,6 +1046,7 @@ private fun LegacyBottomTabItem(
 )
 @Composable
 fun HomeScreenPreview() {
+    // Hiển thị bản xem trước HomeScreen ở chế độ sáng với dữ liệu MockBank, quỹ và giao dịch mẫu
     SpendlyTheme(darkTheme = false) {
         HomeScreen(
             youOweFormatted = "232.500 đ",
@@ -1059,6 +1104,9 @@ fun HomeScreenPreview() {
     }
 }
 
+/**
+ * Bản xem trước màn hình trang chủ Spendly V2 ở chế độ tối.
+ */
 @Preview(
     name = "07 · Trang chủ Spendly V2 (Dark)",
     showBackground = true,
@@ -1066,6 +1114,7 @@ fun HomeScreenPreview() {
 )
 @Composable
 fun HomeScreenDarkPreview() {
+    // Hiển thị bản xem trước HomeScreen ở chế độ tối với trạng thái chưa liên kết ngân hàng
     SpendlyTheme(darkTheme = true) {
         HomeScreen(
             youOweFormatted = "0 đ",

@@ -101,6 +101,7 @@ fun SettlementScreen(
     onHistoryClicked: () -> Unit = {},
     onSettleDebtClicked: (DebtItem) -> Unit = {}
 ) {
+    // Lấy bảng màu giao diện và khởi tạo trạng thái kính mờ cho màn hình quyết toán
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
@@ -159,6 +160,7 @@ fun SettlementScreen(
     val totalPendingAmount = pendingDebts.sumOf { it.rawAmount }
     val formattedTotalPending = FintechAlgorithm.formatVnd(totalPendingAmount)
 
+    // Nền hữu cơ toàn màn hình chứa bố cục cuộn dọc của màn hình quyết toán
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -174,6 +176,7 @@ fun SettlementScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // ====================== 1. TOP BAR ======================
+            // Thanh trên cùng gồm nút quay lại, tiêu đề nhóm và nút mở lịch sử quyết toán
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -183,6 +186,7 @@ fun SettlementScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
+                    // Nút quay lại dạng hình tròn kính mờ
                     GlassCard(
                         modifier = Modifier
                             .size(44.dp)
@@ -226,6 +230,7 @@ fun SettlementScreen(
 
                 Spacer(modifier = Modifier.width(10.dp))
 
+                // Nút xem lịch sử các lần quyết toán trước đó
                 GlassCard(
                     modifier = Modifier
                         .size(44.dp)
@@ -250,6 +255,7 @@ fun SettlementScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             // ====================== 2. THẺ TỔNG QUAN QUYẾT TOÁN ======================
+            // Thẻ gradient tổng hợp tổng số tiền chưa trả và huy hiệu đếm số khoản nợ
             GradientCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = SpendlyShapeTokens.CardLarge,
@@ -278,6 +284,7 @@ fun SettlementScreen(
                         )
                     }
 
+                    // Huy hiệu tròn hiển thị số khoản nợ đang chờ thanh toán
                     Box(
                         modifier = Modifier
                             .size(54.dp)
@@ -309,6 +316,7 @@ fun SettlementScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // ====================== 3. DANH SÁCH THẺ KHOẢN NỢ ======================
+            // Hiển thị trạng thái trống khi đã sòng phẳng, ngược lại hiển thị từng thẻ khoản nợ
             if (currentDebts.isEmpty()) {
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -344,6 +352,7 @@ fun SettlementScreen(
                             item = item,
                             hazeState = hazeState,
                             onSettleClicked = {
+                                // Chuyển tiếp callback nếu dùng dữ liệu ngoài; ngược lại cập nhật trực tiếp danh sách mẫu
                                 if (debtsList != null) {
                                     onSettleDebtClicked(item)
                                 } else {
@@ -362,6 +371,7 @@ fun SettlementScreen(
             Spacer(modifier = Modifier.height(18.dp))
 
             // ====================== 4. THẺ CÀI ĐẶT NHẮC NỢ TỰ ĐỘNG ======================
+            // Thẻ kính mờ cho phép nhấn vào toàn thẻ hoặc công tắc để bật/tắt nhắc nợ tự động
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -414,6 +424,7 @@ fun SettlementScreen(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
+                    // Công tắc trượt đồng bộ trạng thái nhắc nợ tự động ra callback bên ngoài
                     CustomToggleSwitch(
                         checked = autoReminderEnabled,
                         onCheckedChange = {
@@ -440,9 +451,11 @@ private fun DebtSettlementCard(
     hazeState: HazeState,
     onSettleClicked: () -> Unit
 ) {
+    // Lấy bảng màu chủ đề và màu chữ đậm cố định để dễ đọc trên nền avatar sáng
     val colors = MaterialTheme.spendlyColors
     val avatarTextColor = Color(0xFF302B3D)
 
+    // Thẻ kính mờ trình bày chi tiết khoản nợ giữa người nợ và người nhận
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
@@ -545,6 +558,7 @@ private fun DebtSettlementCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
+            // Hiển thị biểu tượng và mô tả trạng thái thanh toán bên trái
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
@@ -574,6 +588,7 @@ private fun DebtSettlementCard(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            // Hiển thị nhãn "Đã trả" nếu đã thanh toán, hoặc nút gradient "Trả nợ" nếu còn nợ
             if (item.isPaid) {
                 Box(
                     modifier = Modifier
@@ -629,23 +644,27 @@ private fun CustomToggleSwitch(
     activeTrackColor: Color,
     inactiveTrackColor: Color
 ) {
+    // Khai báo kích thước đường ray, nút trượt và khoảng đệm bên trong công tắc
     val trackWidth = 50.dp
     val trackHeight = 28.dp
     val thumbSize = 22.dp
     val thumbPadding = 3.dp
 
+    // Hoạt ảnh chuyển mượt màu nền đường ray giữa hai trạng thái bật và tắt
     val trackColor by animateColorAsState(
         targetValue = if (checked) activeTrackColor else inactiveTrackColor,
         animationSpec = tween(durationMillis = 200),
         label = "switch_track_color"
     )
 
+    // Hoạt ảnh trượt ngang của nút tròn theo trạng thái hiện tại
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) trackWidth - thumbSize - thumbPadding else thumbPadding,
         animationSpec = tween(durationMillis = 200),
         label = "switch_thumb_offset"
     )
 
+    // Khung đường ray nhận thao tác nhấn và chứa nút trượt màu trắng có đổ bóng
     Box(
         modifier = Modifier
             .size(width = trackWidth, height = trackHeight)
@@ -671,16 +690,21 @@ private fun CustomToggleSwitch(
 // CUSTOM CANVAS ICONS (Vẽ tự thân 100%, không phụ thuộc tài nguyên XML ngoài)
 // =========================================================================
 
+/**
+ * Vẽ biểu tượng mũi tên quay lại sang trái bằng Canvas.
+ */
 @Composable
 private fun BackArrowIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng mũi tên quay lại hướng sang trái
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 2.dp.toPx()
 
+        // Vẽ thân mũi tên nằm ngang và hai nhánh chéo ở đầu bên trái
         drawLine(
             color = color,
             start = Offset(w * 0.82f, h * 0.5f),
@@ -707,16 +731,21 @@ private fun BackArrowIcon(
     }
 }
 
+/**
+ * Vẽ biểu tượng đồng hồ lịch sử gồm cung tròn có mũi tên quay ngược và kim đồng hồ bằng Canvas.
+ */
 @Composable
 private fun HistoryClockIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng biểu tượng đồng hồ lịch sử
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 1.8.dp.toPx()
 
+        // Vẽ cung tròn hở đại diện cho vòng thời gian quay ngược
         val circlePath = Path().apply {
             arcTo(
                 rect = androidx.compose.ui.geometry.Rect(
@@ -736,6 +765,7 @@ private fun HistoryClockIcon(
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
         )
 
+        // Vẽ đầu mũi tên quay ngược ở góc trên bên trái vòng tròn
         val arrowPath = Path().apply {
             moveTo(w * 0.32f, h * 0.08f)
             lineTo(w * 0.22f, h * 0.22f)
@@ -747,6 +777,7 @@ private fun HistoryClockIcon(
             style = Stroke(width = strokeWidth * 0.9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
+        // Vẽ hai kim đồng hồ từ tâm hướng lên trên và sang phải
         drawLine(
             color = color,
             start = Offset(w * 0.5f, h * 0.5f),
@@ -765,16 +796,21 @@ private fun HistoryClockIcon(
     }
 }
 
+/**
+ * Vẽ biểu tượng mũi tên hướng sang phải thể hiện chiều chuyển tiền trả nợ bằng Canvas.
+ */
 @Composable
 private fun RightDirectionArrowIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng mũi tên chỉ hướng sang phải
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 1.8.dp.toPx()
 
+        // Vẽ thân mũi tên nằm ngang và hai nhánh chéo hướng sang phải
         drawLine(
             color = color,
             start = Offset(w * 0.2f, h * 0.5f),
@@ -801,16 +837,21 @@ private fun RightDirectionArrowIcon(
     }
 }
 
+/**
+ * Vẽ biểu tượng đồng hồ nét mảnh kích thước nhỏ biểu thị trạng thái chờ thanh toán bằng Canvas.
+ */
 @Composable
 private fun ClockSmallOutlineIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng biểu tượng đồng hồ nhỏ nét mảnh
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 1.5.dp.toPx()
 
+        // Vẽ đường tròn mặt đồng hồ cùng hai kim giờ và phút từ tâm
         drawCircle(
             color = color,
             radius = w * 0.42f,
@@ -836,16 +877,21 @@ private fun ClockSmallOutlineIcon(
     }
 }
 
+/**
+ * Vẽ biểu tượng dấu tích trong vòng tròn kích thước nhỏ biểu thị trạng thái đã thanh toán bằng Canvas.
+ */
 @Composable
 private fun CheckCircleSmallIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng biểu tượng dấu tích nằm trong vòng tròn
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 1.5.dp.toPx()
 
+        // Vẽ vòng tròn viền ngoài bao quanh dấu tích
         drawCircle(
             color = color,
             radius = w * 0.42f,
@@ -853,6 +899,7 @@ private fun CheckCircleSmallIcon(
             style = Stroke(width = strokeWidth)
         )
 
+        // Vẽ đường gấp khúc tạo dấu tích xác nhận ở chính giữa
         val checkPath = Path().apply {
             moveTo(w * 0.32f, h * 0.50f)
             lineTo(w * 0.45f, h * 0.65f)
@@ -866,16 +913,21 @@ private fun CheckCircleSmallIcon(
     }
 }
 
+/**
+ * Vẽ biểu tượng chuông thông báo bằng Canvas dùng cho thẻ cài đặt nhắc nợ tự động.
+ */
 @Composable
 private fun BellRingingIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng biểu tượng chuông nhắc nợ
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val strokeWidth = 1.8.dp.toPx()
 
+        // Vẽ đường cong khép kín tạo hình thân chuông đối xứng
         val bellPath = Path().apply {
             moveTo(w * 0.5f, h * 0.16f)
             cubicTo(w * 0.36f, h * 0.16f, w * 0.28f, h * 0.34f, w * 0.28f, h * 0.54f)
@@ -891,6 +943,7 @@ private fun BellRingingIcon(
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
 
+        // Vẽ vòng móc treo phía trên đỉnh chuông
         drawCircle(
             color = color,
             radius = w * 0.06f,
@@ -898,6 +951,7 @@ private fun BellRingingIcon(
             style = Stroke(width = strokeWidth * 0.9f)
         )
 
+        // Vẽ đường cong nhỏ tạo quả lắc ở phía dưới đáy chuông
         val clapperPath = Path().apply {
             moveTo(w * 0.42f, h * 0.84f)
             cubicTo(w * 0.42f, h * 0.90f, w * 0.58f, h * 0.90f, w * 0.58f, h * 0.84f)
@@ -910,6 +964,9 @@ private fun BellRingingIcon(
     }
 }
 
+/**
+ * Xem trước màn hình quyết toán và nhắc nợ trong giao diện mặc định.
+ */
 @Preview(
     name = "12 · Quyết toán & Nhắc nợ (SpendTogether)",
     showBackground = true,
@@ -917,6 +974,7 @@ private fun BellRingingIcon(
 )
 @Composable
 fun SettlementScreenPreview() {
+    // Hiển thị bản xem trước màn hình quyết toán với dữ liệu mẫu mặc định
     Nhoms8Theme {
         SettlementScreen()
     }

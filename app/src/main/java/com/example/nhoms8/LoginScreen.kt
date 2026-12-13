@@ -86,14 +86,17 @@ fun LoginScreen(
     onGoogleLoginClicked: () -> Unit = {},
     onAppleLoginClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu Spendly hiện tại và trạng thái kính mờ Haze
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Khai báo trạng thái dữ liệu biểu mẫu đăng nhập và tùy chọn hiển thị
     var emailOrPhoneInput by rememberSaveable { mutableStateOf("") }
     var passwordInput by rememberSaveable { mutableStateOf("") }
     var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var rememberMe by rememberSaveable { mutableStateOf(true) }
 
+    // Thiết lập bộ màu đồng nhất cho các ô nhập liệu theo chế độ sáng/tối
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.primaryLavender,
         unfocusedBorderColor = colors.divider,
@@ -106,6 +109,7 @@ fun LoginScreen(
         unfocusedTextColor = colors.textPrimary
     )
 
+    // Dựng nền hữu cơ kính mờ cùng cột cuộn dọc tự chừa khoảng thanh hệ thống và bàn phím
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -125,6 +129,7 @@ fun LoginScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // 1. BRAND HEADER
+                // Cụm logo và tên thương hiệu Spendly ở đầu màn hình
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start
@@ -149,6 +154,7 @@ fun LoginScreen(
                 }
 
                 // 2. HEADLINE
+                // Tiêu đề chào mừng và đoạn mô tả ngắn hướng dẫn đăng nhập
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Chào mừng trở lại",
@@ -163,12 +169,14 @@ fun LoginScreen(
                 }
 
                 // 3. FORM GLASS CARD
+                // Thẻ kính mờ chứa biểu mẫu đăng nhập, cảnh báo lỗi và nút xác thực
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Ô nhập email hoặc số điện thoại dùng để đăng nhập
                         OutlinedTextField(
                             value = emailOrPhoneInput,
                             onValueChange = { emailOrPhoneInput = it },
@@ -191,6 +199,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        // Ô nhập mật khẩu có nút chuyển đổi ẩn/hiện ký tự
                         OutlinedTextField(
                             value = passwordInput,
                             onValueChange = { passwordInput = it },
@@ -230,6 +239,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        // Hàng tùy chọn ghi nhớ đăng nhập tùy biến và liên kết quên mật khẩu
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -284,6 +294,7 @@ fun LoginScreen(
                             )
                         }
 
+                        // Hiển thị khung cảnh báo lỗi màu san hô khi có thông báo lỗi trả về
                         if (!errorMessage.isNullOrBlank()) {
                             Row(
                                 modifier = Modifier
@@ -313,9 +324,11 @@ fun LoginScreen(
                             }
                         }
 
+                        // Nút gửi thông tin đăng nhập, tự khóa khi đang xử lý xác thực
                         SpendlyButton(
                             text = if (isLoading) "Đang xác thực Firebase..." else "Đăng nhập",
                             onClick = {
+                                // Chỉ kích hoạt đăng nhập khi không ở trạng thái đang tải
                                 if (!isLoading) {
                                     onLoginSubmit(emailOrPhoneInput, passwordInput)
                                     onLoginSuccess()
@@ -331,6 +344,7 @@ fun LoginScreen(
                 }
 
                 // 4. SOCIAL LOGIN DIVIDER & BUTTONS
+                // Dòng phân cách giữa đăng nhập tài khoản thường và đăng nhập mạng xã hội
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -353,6 +367,7 @@ fun LoginScreen(
                     )
                 }
 
+                // Cặp nút kính mờ đăng nhập nhanh qua Google và Apple
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -380,6 +395,7 @@ fun LoginScreen(
             }
 
             // 5. FOOTER
+            // Dòng chân trang điều hướng sang màn hình đăng ký cho người dùng mới
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -406,6 +422,10 @@ fun LoginScreen(
     }
 }
 
+/**
+ * Hiển thị nút đăng nhập mạng xã hội dạng kính mờ bo tròn viên thuốc (Pill)
+ * gồm biểu tượng phía trước và nhãn văn bản ở giữa.
+ */
 @Composable
 private fun SocialGlassButton(
     label: String,
@@ -414,6 +434,7 @@ private fun SocialGlassButton(
     leadingContent: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lấy bảng màu và dựng thẻ kính mờ dạng viên thuốc có thể nhấn chọn
     val colors = MaterialTheme.spendlyColors
     GlassCard(
         modifier = modifier
@@ -424,6 +445,7 @@ private fun SocialGlassButton(
         shape = SpendlyShapeTokens.Pill,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
     ) {
+        // Căn giữa biểu tượng nhà cung cấp và nhãn chữ theo chiều ngang
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
@@ -440,9 +462,14 @@ private fun SocialGlassButton(
     }
 }
 
+/**
+ * Vẽ biểu tượng chữ G bốn màu của Google bằng Canvas để dùng trong nút đăng nhập Google.
+ */
 @Composable
 private fun GoogleIcon(modifier: Modifier = Modifier) {
+    // Vẽ biểu tượng chữ G bốn màu đặc trưng của Google trên Canvas
     Canvas(modifier = modifier) {
+        // Tính tâm, bán kính và độ dày nét vẽ theo kích thước khung Canvas
         val w = size.width
         val h = size.height
         val cx = w / 2f
@@ -450,6 +477,7 @@ private fun GoogleIcon(modifier: Modifier = Modifier) {
         val r = w * 0.44f
         val stroke = 2.8.dp.toPx()
 
+        // Vẽ 4 cung tròn xanh lá, vàng, đỏ và xanh dương ghép thành vòng chữ G
         drawArc(
             color = Color(0xFF34A853),
             startAngle = 45f,
@@ -486,6 +514,7 @@ private fun GoogleIcon(modifier: Modifier = Modifier) {
             size = Size(r * 2, r * 2),
             style = Stroke(width = stroke, cap = StrokeCap.Round)
         )
+        // Vẽ thanh ngang xanh dương từ tâm ra mép phải hoàn thiện nét chữ G
         drawLine(
             color = Color(0xFF4285F4),
             start = Offset(cx, cy),
@@ -496,17 +525,23 @@ private fun GoogleIcon(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Vẽ biểu tượng quả táo Apple (gồm phần lá và thân) bằng Canvas theo màu chỉ định.
+ */
 @Composable
 private fun AppleIcon(
     color: Color,
     modifier: Modifier = Modifier
 ) {
+    // Vẽ biểu tượng quả táo Apple gồm phần lá và thân bằng Canvas
     Canvas(modifier = modifier) {
+        // Xác định tọa độ tâm tương đối cho hình vẽ
         val w = size.width
         val h = size.height
         val cx = w * 0.50f
         val cy = h * 0.56f
 
+        // Dựng và tô phần chiếc lá phía trên bằng đường cong Bezier khép kín
         val appleLeaf = Path().apply {
             moveTo(cx, cy - 7.dp.toPx())
             cubicTo(cx + 1.dp.toPx(), cy - 10.dp.toPx(), cx + 4.dp.toPx(), cy - 10.dp.toPx(), cx + 4.dp.toPx(), cy - 8.dp.toPx())
@@ -515,6 +550,7 @@ private fun AppleIcon(
         }
         drawPath(appleLeaf, color = color)
 
+        // Dựng và tô phần thân quả táo đối xứng bằng bốn cung cong Bezier
         val appleBody = Path().apply {
             moveTo(cx, cy - 6.dp.toPx())
             cubicTo(cx + 5.5.dp.toPx(), cy - 6.dp.toPx(), cx + 7.5.dp.toPx(), cy - 1.5.dp.toPx(), cx + 7.5.dp.toPx(), cy + 3.dp.toPx())
@@ -527,6 +563,9 @@ private fun AppleIcon(
     }
 }
 
+/**
+ * Xem trước màn hình Đăng nhập Spendly ở chế độ giao diện sáng (Light Mode).
+ */
 @Preview(
     name = "05 · Đăng nhập Spendly (Light)",
     showBackground = true,
@@ -534,11 +573,15 @@ private fun AppleIcon(
 )
 @Composable
 fun LoginScreenPreview() {
+    // Hiển thị bản xem trước màn hình đăng nhập ở chế độ giao diện sáng
     SpendlyTheme(darkTheme = false) {
         LoginScreen()
     }
 }
 
+/**
+ * Xem trước màn hình Đăng nhập Spendly ở chế độ giao diện tối (Dark Mode) kèm thông báo lỗi mẫu.
+ */
 @Preview(
     name = "05 · Đăng nhập Spendly (Dark)",
     showBackground = true,
@@ -546,6 +589,7 @@ fun LoginScreenPreview() {
 )
 @Composable
 fun LoginScreenDarkPreview() {
+    // Hiển thị bản xem trước màn hình đăng nhập ở chế độ tối kèm thông báo lỗi mẫu
     SpendlyTheme(darkTheme = true) {
         LoginScreen(errorMessage = "Sai mật khẩu, vui lòng kiểm tra lại.")
     }

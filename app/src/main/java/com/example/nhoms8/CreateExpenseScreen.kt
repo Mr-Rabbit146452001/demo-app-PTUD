@@ -86,6 +86,7 @@ fun CreateExpenseScreen(
     onScanReceiptClicked: () -> Unit = {},
     onSaveAndSplitClicked: (amount: String, category: String, note: String) -> Unit = { _, _, _ -> }
 ) {
+    // Khởi tạo trạng thái số tiền thô, chuỗi định dạng VND, đọc số bằng chữ, danh mục, ghi chú và ngày chi
     var rawDigits by remember { mutableStateOf(initialAmount.replace(".", "").replace(",", "")) }
     val amountLong = rawDigits.toLongOrNull() ?: 0L
     val formattedAmount = if (rawDigits.isEmpty()) "0" else FintechAlgorithm.formatVnd(amountLong, withSymbol = false)
@@ -255,6 +256,7 @@ fun CreateExpenseScreen(
                             BasicTextField(
                                 value = rawDigits,
                                 onValueChange = { input ->
+                                    // Chỉ giữ lại các ký tự chữ số và giới hạn tối đa 12 chữ số
                                     val digitsOnly = input.filter { it.isDigit() }.take(12)
                                     rawDigits = digitsOnly
                                 },
@@ -391,6 +393,7 @@ fun CreateExpenseScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
+                        // Hàng chip danh mục tự xuống dòng, cập nhật danh mục được chọn khi chạm
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -441,6 +444,7 @@ fun CreateExpenseScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        // Thẻ hiển thị người thanh toán khoản chi mặc định cùng biểu tượng mũi tên
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -508,6 +512,7 @@ fun CreateExpenseScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
+                        // Ô nhập ghi chú mô tả chi tiết cho khoản chi tiêu
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -621,6 +626,7 @@ private fun CategoryPillChip(
     icon: @Composable (Color) -> Unit,
     onClick: () -> Unit
 ) {
+    // Xác định màu nền, màu nội dung và viền của chip tùy theo trạng thái đang chọn
     val chipBg = if (isSelected) forestGreenDark else Color.White
     val contentColor = if (isSelected) Color.White else Color(0xFF1E2D25)
     val borderModifier = if (isSelected) {
@@ -629,6 +635,7 @@ private fun CategoryPillChip(
         Modifier.border(width = 1.dp, color = Color(0xFFE2E7E2), shape = CircleShape)
     }
 
+    // Khung viên thuốc bấm được không hiệu ứng gợn sóng chứa biểu tượng và nhãn danh mục
     Box(
         modifier = Modifier
             .clip(CircleShape)
@@ -668,6 +675,7 @@ private fun ArrowBackIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng mũi tên quay lại gồm thân ngang và đầu mũi tên hướng trái
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -677,6 +685,7 @@ private fun ArrowBackIcon(
             join = StrokeJoin.Round
         )
 
+        // Thân ngang của mũi tên
         drawLine(
             color = color,
             start = Offset(w * 0.82f, h * 0.50f),
@@ -685,6 +694,7 @@ private fun ArrowBackIcon(
             cap = StrokeCap.Round
         )
 
+        // Đầu nhọn mũi tên hướng sang trái
         val arrowHead = Path().apply {
             moveTo(w * 0.44f, h * 0.26f)
             lineTo(w * 0.18f, h * 0.50f)
@@ -702,6 +712,7 @@ private fun ScanReceiptIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ khung quét hóa đơn gồm 4 góc vuông bo nét và đường tia quét ở giữa
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -764,6 +775,7 @@ private fun CalendarOutlineIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng lịch viền mảnh gồm khung bo góc, vạch tiêu đề và hai móc treo
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -817,6 +829,7 @@ private fun CutleryIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng dao nĩa đại diện cho danh mục Ăn uống
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -861,6 +874,7 @@ private fun HouseCategoryIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ đường viền khép kín hình ngôi nhà gồm mái chóp và thân tường
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -890,6 +904,7 @@ private fun CarCategoryIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng ô tô gồm khung thân xe khép kín và hai bánh xe tròn
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -932,6 +947,7 @@ private fun MoreCategoryIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ cụm 3 hình khối (tròn, vuông, tam giác) đại diện cho danh mục Khác
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -975,6 +991,7 @@ private fun ChevronDownIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ đường gấp khúc hình chữ V hướng xuống cho nút mở rộng danh sách
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1001,6 +1018,7 @@ private fun NotepadIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng tờ giấy ghi chép với khung chữ nhật bo góc và các dòng kẻ
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1045,6 +1063,7 @@ private fun SplitBranchSmallIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng nhánh rẽ chia tiền gồm thân chính và hai nhánh tách sang hai bên
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1087,6 +1106,7 @@ private fun ArrowForwardActionIcon(
     modifier: Modifier = Modifier,
     color: Color
 ) {
+    // Vẽ biểu tượng mũi tên hướng phải cho nút hành động Lưu & chia tiền
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -1096,6 +1116,7 @@ private fun ArrowForwardActionIcon(
             join = StrokeJoin.Round
         )
 
+        // Thân ngang của mũi tên
         drawLine(
             color = color,
             start = Offset(w * 0.16f, h * 0.50f),
@@ -1104,6 +1125,7 @@ private fun ArrowForwardActionIcon(
             cap = StrokeCap.Round
         )
 
+        // Đầu nhọn mũi tên hướng sang phải
         val head = Path().apply {
             moveTo(w * 0.54f, h * 0.22f)
             lineTo(w * 0.84f, h * 0.50f)
@@ -1114,6 +1136,9 @@ private fun ArrowForwardActionIcon(
 }
 
 // ====================== PREVIEW ======================
+/**
+ * Bản xem trước màn hình tạo khoản chi tiêu với dữ liệu mặc định.
+ */
 @Preview(
     name = "10 · Tạo khoản chi tiêu (SpendTogether)",
     showBackground = true,
@@ -1121,6 +1146,7 @@ private fun ArrowForwardActionIcon(
 )
 @Composable
 fun CreateExpenseScreenPreview() {
+    // Hiển thị bản xem trước màn hình Tạo khoản chi trong chủ đề Nhoms8Theme
     Nhoms8Theme {
         CreateExpenseScreen()
     }

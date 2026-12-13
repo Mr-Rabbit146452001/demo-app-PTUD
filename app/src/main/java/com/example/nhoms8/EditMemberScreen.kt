@@ -82,14 +82,17 @@ fun EditMemberScreen(
     onSaveClicked: (name: String, phone: String, isLeader: Boolean, canAddExpense: Boolean) -> Unit = { _, _, _, _ -> },
     onDeleteMemberClicked: () -> Unit = {}
 ) {
+    // Khởi tạo bảng màu theme và trạng thái kính mờ Haze
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Các trạng thái biểu mẫu chỉnh sửa thành viên, tự đồng bộ lại khi dữ liệu ban đầu thay đổi
     var memberName by remember(initialMemberName) { mutableStateOf(initialMemberName) }
     var phoneNumber by remember(initialPhoneNumber) { mutableStateOf(initialPhoneNumber) }
     var isLeader by remember(initialIsLeader) { mutableStateOf(initialIsLeader) }
     var canAddExpense by remember(initialCanAddExpense) { mutableStateOf(initialCanAddExpense) }
 
+    // Tự động tính 2 chữ cái viết tắt cuối cùng từ họ tên để cập nhật ảnh đại diện theo thời gian thực
     val currentInitials = remember(memberName, initialInitials) {
         val parts = memberName.trim().split(" ").filter { it.isNotBlank() }
         parts.mapNotNull { it.firstOrNull()?.toString() }
@@ -99,6 +102,7 @@ fun EditMemberScreen(
             .ifEmpty { initialInitials }
     }
 
+    // Cấu hình bộ màu dùng chung cho các ô nhập thông tin thành viên
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.primaryLavender,
         unfocusedBorderColor = colors.divider,
@@ -111,6 +115,7 @@ fun EditMemberScreen(
         unfocusedTextColor = colors.textPrimary
     )
 
+    // Nền hữu cơ chứa toàn bộ biểu mẫu cuộn dọc có đệm thanh hệ thống và bàn phím
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -132,6 +137,7 @@ fun EditMemberScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Nút quay lại dạng hình tròn kính mờ
                 Box(
                     modifier = Modifier
                         .size(42.dp)
@@ -153,6 +159,7 @@ fun EditMemberScreen(
 
                 Spacer(modifier = Modifier.width(14.dp))
 
+                // Tiêu đề và phụ đề màn hình chỉnh sửa thành viên
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Chỉnh sửa thành viên",
@@ -173,6 +180,7 @@ fun EditMemberScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Khung avatar tròn chuyển sắc kèm biểu tượng máy ảnh cho phép chạm để đổi ảnh đại diện
                 Box(
                     modifier = Modifier
                         .size(104.dp)
@@ -242,6 +250,7 @@ fun EditMemberScreen(
                         color = colors.textPrimary
                     )
 
+                    // Ô nhập họ và tên thành viên
                     OutlinedTextField(
                         value = memberName,
                         onValueChange = { memberName = it },
@@ -259,6 +268,7 @@ fun EditMemberScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Ô nhập số điện thoại liên hệ với bàn phím số điện thoại
                     OutlinedTextField(
                         value = phoneNumber,
                         onValueChange = { phoneNumber = it },
@@ -277,6 +287,7 @@ fun EditMemberScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Cụm chọn vai trò Thành viên hoặc Trưởng nhóm
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Vai trò trong nhóm",
@@ -355,6 +366,7 @@ fun EditMemberScreen(
                         }
                     }
 
+                    // Công tắc bật/tắt quyền ghi khoản chi của thành viên
                     Switch(
                         checked = canAddExpense,
                         onCheckedChange = { canAddExpense = it },
@@ -370,6 +382,7 @@ fun EditMemberScreen(
 
             // 5. ACTION BUTTONS
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Nút chính xác nhận lưu toàn bộ thông tin và phân quyền đã chỉnh sửa
                 SpendlyButton(
                     text = "Lưu thay đổi",
                     onClick = { onSaveClicked(memberName, phoneNumber, isLeader, canAddExpense) },
@@ -378,6 +391,7 @@ fun EditMemberScreen(
                     height = 52.dp
                 )
 
+                // Nút cảnh báo màu đỏ san hô để xóa thành viên khỏi quỹ nhóm
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -413,6 +427,9 @@ fun EditMemberScreen(
     }
 }
 
+/**
+ * Nút chọn vai trò dạng viên thuốc (Thành viên / Trưởng nhóm) với nền chuyển sắc khi được chọn.
+ */
 @Composable
 private fun RolePillOption(
     label: String,
@@ -420,6 +437,7 @@ private fun RolePillOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Lấy bảng màu và tạo nền chuyển sắc khi tùy chọn vai trò đang được chọn
     val colors = MaterialTheme.spendlyColors
     val bgBrush = if (selected) {
         Brush.horizontalGradient(listOf(SpendlyLavender, SpendlyLavenderDeep, SpendlyIndigo))
@@ -427,6 +445,7 @@ private fun RolePillOption(
         null
     }
 
+    // Nút chọn dạng viên thuốc đóng vai trò nút radio, đổi màu nền và kiểu chữ theo trạng thái chọn
     Box(
         modifier = modifier
             .height(44.dp)
@@ -453,6 +472,9 @@ private fun RolePillOption(
     }
 }
 
+/**
+ * Bản xem trước màn hình chỉnh sửa thành viên ở chế độ sáng.
+ */
 @Preview(
     name = "09 · Chỉnh sửa thành viên Spendly (Light)",
     showBackground = true,
@@ -460,11 +482,15 @@ private fun RolePillOption(
 )
 @Composable
 fun EditMemberScreenPreview() {
+    // Hiển thị bản xem trước màn hình chỉnh sửa thành viên ở chế độ sáng
     SpendlyTheme(darkTheme = false) {
         EditMemberScreen()
     }
 }
 
+/**
+ * Bản xem trước màn hình chỉnh sửa thành viên ở chế độ tối với vai trò trưởng nhóm.
+ */
 @Preview(
     name = "09 · Chỉnh sửa thành viên Spendly (Dark)",
     showBackground = true,
@@ -472,6 +498,7 @@ fun EditMemberScreenPreview() {
 )
 @Composable
 fun EditMemberScreenDarkPreview() {
+    // Hiển thị bản xem trước màn hình chỉnh sửa thành viên ở chế độ tối với vai trò trưởng nhóm
     SpendlyTheme(darkTheme = true) {
         EditMemberScreen(initialIsLeader = true, initialCanAddExpense = false)
     }

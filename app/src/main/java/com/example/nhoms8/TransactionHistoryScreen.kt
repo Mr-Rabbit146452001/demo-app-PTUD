@@ -192,11 +192,13 @@ fun TransactionHistoryScreen(
     showBottomBar: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    // Khởi tạo bảng màu giao diện, trạng thái làm mờ kính, bộ điều hướng quay lại và focus ô tìm kiếm
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val searchFocusRequester = remember { FocusRequester() }
 
+    // Lưu trữ trạng thái tìm kiếm, các bộ lọc cục bộ, bottom sheet đang mở và tab điều hướng
     var localSearchQuery by rememberSaveable { mutableStateOf(searchQuery) }
     var isSearchExpanded by rememberSaveable { mutableStateOf(searchQuery.isNotBlank()) }
     var localScope by rememberSaveable { mutableStateOf(selectedScope) }
@@ -206,6 +208,7 @@ fun TransactionHistoryScreen(
     var activePickerSheet by remember { mutableStateOf<HistoryPickerSheet?>(null) }
     var selectedNavTab by rememberSaveable { mutableStateOf(BottomNavTab.HISTORY) }
 
+    // Đồng bộ trạng thái bộ lọc cục bộ khi các tham số truyền từ màn hình cha thay đổi
     LaunchedEffect(searchQuery) {
         localSearchQuery = searchQuery
         if (searchQuery.isNotBlank()) {
@@ -217,6 +220,7 @@ fun TransactionHistoryScreen(
     LaunchedEffect(selectedCategoryLabel) { localCategoryLabel = selectedCategoryLabel }
     LaunchedEffect(selectedMonthLabel) { localMonthLabel = selectedMonthLabel }
 
+    // Chuẩn bị nguồn dữ liệu giao dịch và suy diễn danh sách tùy chọn thành viên, danh mục, tháng
     val defaultGroups = remember { buildDefaultHistoryGroups() }
     val baseGroups = transactionGroups ?: defaultGroups
 
@@ -242,6 +246,7 @@ fun TransactionHistoryScreen(
         }
     }
 
+    // Lọc các nhóm giao dịch theo từ khóa, phạm vi, thành viên, danh mục và tháng đang chọn
     val filteredGroups = remember(
         baseGroups,
         localSearchQuery,
@@ -263,6 +268,7 @@ fun TransactionHistoryScreen(
         )
     }
 
+    // Đếm tổng giao dịch gốc, số giao dịch sau khi lọc và kiểm tra trạng thái có bộ lọc đang bật
     val rawTransactionCount = remember(baseGroups, totalTransactionsCount, transactionGroups) {
         if (transactionGroups == null) baseGroups.sumOf { it.transactions.size }
         else maxOf(totalTransactionsCount, baseGroups.sumOf { it.transactions.size })
@@ -277,12 +283,17 @@ fun TransactionHistoryScreen(
         localCategoryLabel != null ||
         (localMonthLabel != null && localMonthLabel != "Tất cả")
 
+    /**
+     * Đặt lại toàn bộ trạng thái tìm kiếm và bộ lọc về mặc định, đồng thời gọi các callback thông báo ra bên ngoài.
+     */
     fun resetAllFilters() {
+        // Đưa toàn bộ trạng thái tìm kiếm và bộ lọc cục bộ về giá trị mặc định
         localSearchQuery = ""
         localScope = "Nhóm"
         localMemberId = null
         localCategoryLabel = null
         localMonthLabel = null
+        // Thông báo đặt lại trạng thái ra các callback bên ngoài
         onSearchQueryChange("")
         onScopeSelected("Nhóm")
         onMemberSelected(null)
@@ -291,6 +302,7 @@ fun TransactionHistoryScreen(
         onClearFilterClicked()
     }
 
+    // Xử lý sự kiện quay lại: dùng backDispatcher hệ thống nếu không truyền callback riêng
     val handleBack: () -> Unit = {
         if (onBackClicked === DefaultHistoryBackAction) {
             backDispatcher?.onBackPressed()
@@ -299,6 +311,7 @@ fun TransactionHistoryScreen(
         }
     }
 
+    // Bố cục chính trên nền hữu cơ hỗ trợ hiệu ứng kính mờ và danh sách cuộn LazyColumn
     OrganicBackground(
         modifier = modifier.fillMaxSize(),
         hazeState = hazeState
@@ -320,6 +333,7 @@ fun TransactionHistoryScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Thanh tiêu đề hiển thị số giao dịch khớp và nút bật/tắt ô tìm kiếm
                 item(key = "top_bar") {
                     HistoryTopBar(
                         title = "Lịch sử giao dịch",
@@ -333,6 +347,7 @@ fun TransactionHistoryScreen(
                         hazeState = hazeState,
                         onBackClick = handleBack,
                         onSearchToggleClick = {
+                            // Mở rộng ô tìm kiếm hoặc đóng lại kèm xóa từ khóa đang nhập
                             val expanding = !isSearchExpanded
                             isSearchExpanded = expanding
                             if (expanding) {
@@ -345,6 +360,7 @@ fun TransactionHistoryScreen(
                     )
                 }
 
+                // Thanh tìm kiếm thu gọn/mở rộng có hiệu ứng và tự động focus khi mở
                 item(key = "collapsible_search") {
                     AnimatedVisibility(
                         visible = isSearchExpanded,
@@ -377,6 +393,7 @@ fun TransactionHistoryScreen(
                     }
                 }
 
+                // Thanh chuyển đổi phạm vi hiển thị: Tất cả, Nhóm hoặc Cá nhân
                 item(key = "scope_toggle") {
                     ScopeSegmentedToggle(
                         options = HISTORY_SCOPE_OPTIONS,
@@ -389,6 +406,7 @@ fun TransactionHistoryScreen(
                     )
                 }
 
+                // Hàng chip lọc cuộn ngang theo thành viên, tháng, danh mục và nút xóa bộ lọc
                 item(key = "filter_chips") {
                     Row(
                         modifier = Modifier
@@ -445,6 +463,7 @@ fun TransactionHistoryScreen(
                     }
                 }
 
+                // Thẻ tóm tắt các điều kiện lọc đang áp dụng kèm số lượng kết quả
                 item(key = "filter_status_banner") {
                     FilterStatusSummaryCard(
                         hasActiveFilter = hasActiveFilter,
@@ -459,6 +478,7 @@ fun TransactionHistoryScreen(
                     )
                 }
 
+                // Hiển thị trạng thái rỗng nếu không có giao dịch khớp, ngược lại vẽ từng nhóm ngày và dòng gợi ý
                 if (filteredGroups.isEmpty()) {
                     item(key = "empty_filter_state") {
                         EmptyHistoryStateCard(
@@ -480,6 +500,7 @@ fun TransactionHistoryScreen(
                         )
                     }
 
+                    // Dòng gợi ý chạm giao dịch ở cuối danh sách
                     item(key = "touch_hint_footer") {
                         Row(
                             modifier = Modifier
@@ -506,6 +527,7 @@ fun TransactionHistoryScreen(
                 }
             }
 
+            // Thanh điều hướng dưới cùng dạng kính khi hiển thị màn hình độc lập
             if (showBottomBar) {
                 HistoryLegacyGlassBottomBar(
                     selectedTab = selectedNavTab,
@@ -519,6 +541,7 @@ fun TransactionHistoryScreen(
         }
     }
 
+    // Hiển thị ModalBottomSheet cho bộ chọn Thành viên, Tháng hoặc Danh mục khi người dùng chạm chip lọc
     activePickerSheet?.let { sheetType ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -532,6 +555,7 @@ fun TransactionHistoryScreen(
             }
         ) {
             when (sheetType) {
+                // Bộ chọn lọc theo thành viên
                 HistoryPickerSheet.MEMBER -> {
                     FilterPickerSheetContent(
                         title = "Lọc theo thành viên",
@@ -553,6 +577,7 @@ fun TransactionHistoryScreen(
                     )
                 }
 
+                // Bộ chọn lọc theo tháng (chuẩn hóa "Tất cả" thành null để bỏ lọc)
                 HistoryPickerSheet.MONTH -> {
                     val monthOptions = resolvedMonths.map { it to it }
                     FilterPickerSheetContent(
@@ -576,6 +601,7 @@ fun TransactionHistoryScreen(
                     )
                 }
 
+                // Bộ chọn lọc theo danh mục thu/chi
                 HistoryPickerSheet.CATEGORY -> {
                     val categoryOptions = resolvedCategories.map { it to it }
                     FilterPickerSheetContent(
@@ -602,6 +628,9 @@ fun TransactionHistoryScreen(
     }
 }
 
+/**
+ * Thanh tiêu đề phía trên của màn hình lịch sử gồm nút quay lại, tiêu đề, phụ đề tóm tắt và nút bật/tắt tìm kiếm.
+ */
 @Composable
 private fun HistoryTopBar(
     title: String,
@@ -612,6 +641,7 @@ private fun HistoryTopBar(
     onBackClick: () -> Unit,
     onSearchToggleClick: () -> Unit
 ) {
+    // Lấy bảng màu chủ đề cho các nút kính và chữ trên thanh tiêu đề
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -619,6 +649,7 @@ private fun HistoryTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Nút quay lại hình tròn hiệu ứng kính (ẩn khi màn hình ở tab chính)
         if (showBackButton) {
             Box(
                 modifier = Modifier
@@ -640,6 +671,7 @@ private fun HistoryTopBar(
             }
         }
 
+        // Tiêu đề chính và phụ đề thống kê số lượng giao dịch cùng mốc tháng
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -658,6 +690,7 @@ private fun HistoryTopBar(
             )
         }
 
+        // Nút bật/tắt ô tìm kiếm, chuyển sang màu lavender và biểu tượng đóng khi đang hoạt động
         Box(
             modifier = Modifier
                 .size(42.dp)
@@ -679,6 +712,9 @@ private fun HistoryTopBar(
     }
 }
 
+/**
+ * Thanh tìm kiếm dạng viên thuốc hiệu ứng kính cho phép nhập từ khóa lọc giao dịch và xóa nhanh hoặc thu gọn thanh tìm kiếm.
+ */
 @Composable
 private fun HistorySearchBar(
     query: String,
@@ -687,6 +723,7 @@ private fun HistorySearchBar(
     focusRequester: FocusRequester,
     hazeState: HazeState
 ) {
+    // Khung kính dạng viên thuốc chứa biểu tượng tìm kiếm, ô nhập từ khóa và nút xóa/thu gọn
     val colors = MaterialTheme.spendlyColors
 
     GlassCard(
@@ -707,6 +744,7 @@ private fun HistorySearchBar(
             )
             Spacer(modifier = Modifier.width(10.dp))
 
+            // Vùng nhập từ khóa một dòng kèm văn bản gợi ý khi rỗng và gắn FocusRequester
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart
@@ -732,6 +770,7 @@ private fun HistorySearchBar(
                 )
             }
 
+            // Nút xóa nhanh nội dung đang nhập hoặc ẩn thanh tìm kiếm nếu đã trống
             IconButton(
                 onClick = onClearOrCollapse,
                 modifier = Modifier.size(28.dp)
@@ -747,6 +786,9 @@ private fun HistorySearchBar(
     }
 }
 
+/**
+ * Thanh chuyển đổi phân đoạn giúp chọn phạm vi hiển thị giao dịch (Tất cả, Nhóm, Cá nhân) với nền chuyển sắc nổi bật.
+ */
 @Composable
 private fun ScopeSegmentedToggle(
     options: List<String>,
@@ -754,11 +796,13 @@ private fun ScopeSegmentedToggle(
     hazeState: HazeState,
     onOptionSelected: (String) -> Unit
 ) {
+    // Khởi tạo dải màu chuyển sắc lavender-indigo cho tab phạm vi đang được chọn
     val colors = MaterialTheme.spendlyColors
     val activeBrush = Brush.horizontalGradient(
         colors = listOf(SpendlyLavender, SpendlyIndigo)
     )
 
+    // Khung kính viên thuốc chia đều độ rộng cho các nút chuyển đổi phạm vi
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
@@ -770,6 +814,7 @@ private fun ScopeSegmentedToggle(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Vẽ từng tab phạm vi, làm nổi bật nền gradient khi đang chọn và báo sự kiện khi chạm
             options.forEach { option ->
                 val isSelected = option.equals(selectedOption, ignoreCase = true)
                 Box(
@@ -802,6 +847,9 @@ private fun ScopeSegmentedToggle(
     }
 }
 
+/**
+ * Thẻ lọc dạng viên thuốc hiệu ứng kính hiển thị biểu tượng, nhãn bộ lọc, trạng thái đang chọn và mũi tên mở danh sách chọn.
+ */
 @Composable
 private fun HistoryFilterPill(
     label: String,
@@ -811,6 +859,7 @@ private fun HistoryFilterPill(
     hazeState: HazeState,
     onClick: () -> Unit
 ) {
+    // Chọn màu nền kính, màu chữ và viền gradient theo trạng thái bộ lọc đang chọn hay mặc định
     val colors = MaterialTheme.spendlyColors
     val tintColor = if (isSelected) {
         colors.lavenderContainer
@@ -834,6 +883,7 @@ private fun HistoryFilterPill(
         )
     }
 
+    // Chip lọc dạng viên thuốc gồm biểu tượng đại diện, nhãn giá trị và mũi tên thả xuống
     Row(
         modifier = Modifier
             .height(38.dp)
@@ -875,8 +925,12 @@ private fun HistoryFilterPill(
     }
 }
 
+/**
+ * Nút chip màu san hô dùng để xóa nhanh toàn bộ các bộ lọc đang áp dụng.
+ */
 @Composable
 private fun ClearFilterChip(onClick: () -> Unit) {
+    // Chip nổi bật tông màu san hô dùng để xóa nhanh toàn bộ bộ lọc đang bật
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -909,6 +963,9 @@ private fun ClearFilterChip(onClick: () -> Unit) {
     }
 }
 
+/**
+ * Thẻ tóm tắt trạng thái bộ lọc hiện tại kèm số lượng giao dịch khớp và nút đặt lại nhanh khi đang có bộ lọc hoạt động.
+ */
 @Composable
 private fun FilterStatusSummaryCard(
     hasActiveFilter: Boolean,
@@ -921,6 +978,7 @@ private fun FilterStatusSummaryCard(
     hazeState: HazeState,
     onClearClick: () -> Unit
 ) {
+    // Ghép chuỗi tóm tắt các điều kiện lọc đang bật kèm số lượng giao dịch khớp
     val colors = MaterialTheme.spendlyColors
     val activeSummary = remember(
         hasActiveFilter,
@@ -945,6 +1003,7 @@ private fun FilterStatusSummaryCard(
         }
     }
 
+    // Thẻ kính đổi màu nền giữa mint (mặc định) và lavender (đang lọc) kèm nút Đặt lại nhanh
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
@@ -985,12 +1044,16 @@ private fun FilterStatusSummaryCard(
     }
 }
 
+/**
+ * Thẻ nhóm các giao dịch theo cùng một ngày kèm nhãn tổng thu chi ròng và danh sách từng dòng giao dịch.
+ */
 @Composable
 private fun TransactionDateGroupCard(
     group: TransactionDateGroup,
     hazeState: HazeState,
     onTransactionClicked: (HistoryTransactionItem) -> Unit
 ) {
+    // Xác định màu nền và màu chữ cho nhãn tổng ròng tùy theo giá trị dương, bằng 0 hoặc âm
     val colors = MaterialTheme.spendlyColors
     val isNetPositive = group.netTotalFormatted.startsWith("+")
     val isNetZero = group.netTotalFormatted.startsWith("0")
@@ -1005,11 +1068,13 @@ private fun TransactionDateGroupCard(
         else -> colors.coralDeep
     }
 
+    // Thẻ kính gom nhóm tiêu đề ngày, tổng thu chi ròng và danh sách giao dịch trong ngày
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         hazeState = hazeState,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
     ) {
+        // Phần đầu thẻ: tên mốc ngày bên trái và badge tổng ròng bên phải
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1037,6 +1102,7 @@ private fun TransactionDateGroupCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Hiển thị từng dòng giao dịch cùng đường kẻ mảnh ngăn cách giữa các mục
         group.transactions.forEachIndexed { index, item ->
             if (index > 0) {
                 HorizontalDivider(
@@ -1053,11 +1119,15 @@ private fun TransactionDateGroupCard(
     }
 }
 
+/**
+ * Hiển thị một dòng giao dịch trong danh sách lịch sử gồm biểu tượng loại giao dịch, tiêu đề, mô tả, số tiền và nhãn Thu/Chi.
+ */
 @Composable
 private fun HistoryTransactionRow(
     item: HistoryTransactionItem,
     onClick: () -> Unit
 ) {
+    // Chọn tông màu xanh mint (Thu) hoặc san hô (Chi) và ánh xạ loại giao dịch sang icon tương ứng
     val colors = MaterialTheme.spendlyColors
     val badgeBg = if (item.isIncome) colors.mintContainer else colors.coralContainer
     val badgeFg = if (item.isIncome) colors.mintDeep else colors.coralDeep
@@ -1070,6 +1140,7 @@ private fun HistoryTransactionRow(
         HistoryItemType.TAXI -> Icons.Rounded.DirectionsCar
     }
 
+    // Dòng giao dịch có thể chạm: khung biểu tượng bên trái, nội dung ở giữa và số tiền bên phải
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1079,6 +1150,7 @@ private fun HistoryTransactionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Biểu tượng danh mục giao dịch nằm trong ô vuông bo góc
         Box(
             modifier = Modifier
                 .size(42.dp)
@@ -1094,6 +1166,7 @@ private fun HistoryTransactionRow(
             )
         }
 
+        // Tiêu đề giao dịch và phụ đề người thực hiện, danh mục, thời gian
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1114,6 +1187,7 @@ private fun HistoryTransactionRow(
             )
         }
 
+        // Số tiền đã định dạng kèm nhãn phân loại Thu hoặc Chi
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = item.amountFormatted,
@@ -1131,6 +1205,9 @@ private fun HistoryTransactionRow(
     }
 }
 
+/**
+ * Thẻ trạng thái rỗng khi không có giao dịch nào phù hợp với bộ lọc hoặc chưa có dữ liệu, kèm nút xóa bộ lọc khi cần.
+ */
 @Composable
 private fun EmptyHistoryStateCard(
     hasActiveFilter: Boolean,
@@ -1138,6 +1215,7 @@ private fun EmptyHistoryStateCard(
     hazeState: HazeState,
     onClearFilters: () -> Unit
 ) {
+    // Thẻ kính thông báo danh sách trống kèm gợi ý thay đổi hoặc nút xóa toàn bộ bộ lọc
     val colors = MaterialTheme.spendlyColors
 
     GlassCard(
@@ -1150,6 +1228,7 @@ private fun EmptyHistoryStateCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Biểu tượng không tìm thấy giao dịch trong vòng tròn nền lavender
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -1165,6 +1244,7 @@ private fun EmptyHistoryStateCard(
                 )
             }
 
+            // Tiêu đề và hướng dẫn thay đổi linh hoạt theo phạm vi Cá nhân hoặc trạng thái lọc
             Text(
                 text = if (scope == "Cá nhân" && hasActiveFilter) {
                     "Chưa có giao dịch cá nhân phù hợp"
@@ -1187,6 +1267,7 @@ private fun EmptyHistoryStateCard(
                 textAlign = TextAlign.Center
             )
 
+            // Chỉ hiện nút xóa toàn bộ bộ lọc khi đang có ít nhất một bộ lọc hoạt động
             if (hasActiveFilter) {
                 Spacer(modifier = Modifier.height(4.dp))
                 SpendlyButton(
@@ -1201,6 +1282,9 @@ private fun EmptyHistoryStateCard(
     }
 }
 
+/**
+ * Nội dung bên trong ModalBottomSheet cho phép chọn tùy chọn lọc theo thành viên, tháng hoặc danh mục.
+ */
 @Composable
 private fun FilterPickerSheetContent(
     title: String,
@@ -1212,6 +1296,7 @@ private fun FilterPickerSheetContent(
     onSelectAll: () -> Unit,
     onSelectOption: (String) -> Unit
 ) {
+    // Bố cục nội dung bottom sheet gồm tiêu đề, tùy chọn "Tất cả" và danh sách mục lọc
     val colors = MaterialTheme.spendlyColors
 
     Column(
@@ -1221,6 +1306,7 @@ private fun FilterPickerSheetContent(
             .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Phần đầu hiển thị tiêu đề, mô tả và nút Đặt lại khi đang chọn mục cụ thể
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1248,6 +1334,7 @@ private fun FilterPickerSheetContent(
             }
         }
 
+        // Hiển thị hàng chọn "Tất cả" nếu bộ lọc hỗ trợ bỏ chọn toàn bộ
         if (allOptionLabel != null) {
             PickerOptionRow(
                 label = allOptionLabel,
@@ -1256,6 +1343,7 @@ private fun FilterPickerSheetContent(
             )
         }
 
+        // Hiển thị thông báo khi danh sách rỗng hoặc duyệt từng tùy chọn để người dùng chọn
         if (options.isEmpty()) {
             Text(
                 text = "Không có dữ liệu tùy chọn khả dụng.",
@@ -1275,16 +1363,21 @@ private fun FilterPickerSheetContent(
     }
 }
 
+/**
+ * Một dòng tùy chọn trong hộp thoại chọn bộ lọc, làm nổi bật nền và hiển thị dấu tích khi đang được chọn.
+ */
 @Composable
 private fun PickerOptionRow(
     label: String,
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    // Xác định màu nền và viền làm nổi bật tùy chọn đang được chọn
     val colors = MaterialTheme.spendlyColors
     val bgColor = if (isSelected) colors.lavenderContainer else colors.surface
     val borderColor = if (isSelected) colors.primaryLavender else colors.divider
 
+    // Hàng chọn dạng radio gồm tên mục và vòng tròn dấu tích ở bên phải khi đang chọn
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1323,12 +1416,16 @@ private fun PickerOptionRow(
     }
 }
 
+/**
+ * Thanh điều hướng dưới cùng hiệu ứng kính với 4 tab (Trang chủ, Lịch sử, Báo cáo, Cá nhân) khi hiển thị màn hình độc lập.
+ */
 @Composable
 private fun HistoryLegacyGlassBottomBar(
     selectedTab: BottomNavTab,
     hazeState: HazeState,
     onTabSelected: (BottomNavTab) -> Unit
 ) {
+    // Thanh điều hướng kính nổi phía dưới khi màn hình lịch sử được mở độc lập
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -1346,12 +1443,14 @@ private fun HistoryLegacyGlassBottomBar(
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Danh sách 4 tab điều hướng chính kèm nhãn và biểu tượng tương ứng
         val tabs = listOf(
             Triple(BottomNavTab.HOME, "Trang chủ", Icons.Rounded.Home),
             Triple(BottomNavTab.HISTORY, "Lịch sử", Icons.Rounded.History),
             Triple(BottomNavTab.REPORTS, "Báo cáo", Icons.Rounded.BarChart),
             Triple(BottomNavTab.PROFILE, "Cá nhân", Icons.Rounded.Person)
         )
+        // Vẽ từng tab với nền viên thuốc làm nổi bật biểu tượng đang được chọn
         tabs.forEach { (tab, label, icon) ->
             val selected = tab == selectedTab
             val tint = if (selected) colors.deepLavender else colors.textMuted
@@ -1397,6 +1496,9 @@ private fun HistoryLegacyGlassBottomBar(
     }
 }
 
+/**
+ * Lọc danh sách các nhóm giao dịch theo từ khóa tìm kiếm, phạm vi, thành viên, danh mục và tháng, đồng thời tính lại tổng ròng nếu nhóm bị lọc bớt.
+ */
 private fun filterTransactionGroups(
     groups: List<TransactionDateGroup>,
     query: String,
@@ -1406,13 +1508,16 @@ private fun filterTransactionGroups(
     selectedMonth: String?,
     currentMonthText: String
 ): List<TransactionDateGroup> {
+    // Loại bỏ khoảng trắng thừa ở hai đầu từ khóa tìm kiếm
     val trimmedQuery = query.trim()
 
     return groups.mapNotNull { group ->
+        // Bỏ qua nhóm ngày không khớp với tháng đang lọc
         if (!matchesMonthHeader(group.dateHeader, selectedMonth, currentMonthText)) {
             return@mapNotNull null
         }
 
+        // Lọc các giao dịch thỏa đồng thời từ khóa, thành viên, danh mục và phạm vi
         val matchingItems = group.transactions.filter { item ->
             val matchQuery = trimmedQuery.isEmpty() ||
                 item.title.contains(trimmedQuery, ignoreCase = true) ||
@@ -1430,6 +1535,7 @@ private fun filterTransactionGroups(
             matchQuery && matchMember && matchCategory && matchScope
         }
 
+        // Bỏ nhóm rỗng, giữ nguyên nếu khớp tất cả hoặc tính lại tổng thu chi ròng cho nhóm bị lọc bớt
         if (matchingItems.isEmpty()) {
             null
         } else if (matchingItems.size == group.transactions.size) {
@@ -1446,18 +1552,24 @@ private fun filterTransactionGroups(
     }
 }
 
+/**
+ * Kiểm tra tiêu đề ngày của nhóm giao dịch (bao gồm "Hôm nay", "Hôm qua" hoặc chuỗi ngày) có khớp với tháng đang lọc hay không.
+ */
 private fun matchesMonthHeader(
     dateHeader: String,
     selectedMonth: String?,
     currentMonthText: String
 ): Boolean {
+    // Cho qua tất cả các ngày khi chưa chọn tháng hoặc đang chọn "Tất cả"
     if (selectedMonth.isNullOrBlank() || selectedMonth.equals("Tất cả", ignoreCase = true)) {
         return true
     }
+    // Đối chiếu các mốc tương đối "Hôm nay"/"Hôm qua" với nhãn tháng hiện tại
     if (dateHeader.equals("Hôm nay", ignoreCase = true) || dateHeader.equals("Hôm qua", ignoreCase = true)) {
         return selectedMonth.equals(currentMonthText, ignoreCase = true) ||
             extractMonthToken(selectedMonth) == extractMonthToken(currentMonthText)
     }
+    // So khớp chuỗi tháng/năm hoặc mã tháng 2 chữ số trong tiêu đề ngày
     val monthYearToken = selectedMonth.removePrefix("Tháng ").trim()
     val monthOnlyToken = extractMonthToken(selectedMonth)
     return dateHeader.contains(monthYearToken, ignoreCase = true) ||
@@ -1465,27 +1577,41 @@ private fun matchesMonthHeader(
         (monthOnlyToken.isNotBlank() && dateHeader.endsWith("/$monthOnlyToken", ignoreCase = true))
 }
 
+/**
+ * Trích xuất chuỗi số tháng gồm 2 chữ số (ví dụ `"11"`) từ nhãn tháng như `"Tháng 11/2026"`.
+ */
 private fun extractMonthToken(monthLabel: String): String {
+    // Bỏ tiền tố "Tháng " và thêm số 0 ở đầu nếu tháng chỉ có 1 chữ số
     val cleaned = monthLabel.removePrefix("Tháng ").trim()
     return cleaned.substringBefore("/").padStart(2, '0')
 }
 
+/**
+ * Kiểm tra giao dịch có liên quan đến thành viên được chọn dựa trên họ tên đầy đủ hoặc tên gọi rút gọn.
+ */
 private fun matchesMemberItem(item: HistoryTransactionItem, memberName: String): Boolean {
+    // Ưu tiên khớp họ tên đầy đủ trong mô tả hoặc tiêu đề giao dịch
     if (item.subtitle.contains(memberName, ignoreCase = true) ||
         item.title.contains(memberName, ignoreCase = true)
     ) {
         return true
     }
+    // Dự phòng khớp theo tên rút gọn (từ 2 ký tự trở lên) trong dòng mô tả
     val shortName = extractShortDisplayName(memberName)
     return shortName.length >= 2 && item.subtitle.contains(shortName, ignoreCase = true)
 }
 
+/**
+ * Kiểm tra giao dịch có thuộc danh mục được chọn thông qua so khớp chuỗi tiêu đề/mô tả hoặc ánh xạ theo loại biểu tượng giao dịch.
+ */
 private fun matchesCategoryItem(item: HistoryTransactionItem, category: String): Boolean {
+    // Khớp trực tiếp tên danh mục nếu xuất hiện trong mô tả hoặc tiêu đề
     if (item.subtitle.contains(category, ignoreCase = true) ||
         item.title.contains(category, ignoreCase = true)
     ) {
         return true
     }
+    // Dự phòng ánh xạ tên danh mục sang loại biểu tượng giao dịch và cờ khoản thu
     return when (category.lowercase()) {
         "ăn uống", "cà phê" -> !item.isIncome && (item.type == HistoryItemType.COFFEE || item.type == HistoryItemType.GROCERY)
         "di chuyển", "đi lại" -> !item.isIncome && item.type == HistoryItemType.TAXI
@@ -1496,7 +1622,11 @@ private fun matchesCategoryItem(item: HistoryTransactionItem, category: String):
     }
 }
 
+/**
+ * Kiểm tra giao dịch có phù hợp với phạm vi lọc đã chọn ("Cá nhân", "Nhóm" hoặc "Tất cả").
+ */
 private fun matchesScopeItem(item: HistoryTransactionItem, scope: String): Boolean {
+    // Phân biệt giao dịch Cá nhân và Nhóm dựa vào từ khóa trong mô tả/tiêu đề; phạm vi khác luôn khớp
     return when (scope) {
         "Cá nhân" -> item.subtitle.contains("Cá nhân", ignoreCase = true) ||
             item.subtitle.contains("Riêng", ignoreCase = true) ||
@@ -1506,12 +1636,17 @@ private fun matchesScopeItem(item: HistoryTransactionItem, scope: String): Boole
     }
 }
 
+/**
+ * Trích xuất danh sách thành viên không trùng lặp từ chuỗi mô tả giao dịch khi không được truyền sẵn danh sách thành viên.
+ */
 private fun extractMembersFromGroups(groups: List<TransactionDateGroup>): List<Pair<String, String>> {
+    // Tập từ khóa danh mục/thời gian cần loại bỏ để tránh nhận nhầm là tên thành viên
     val nonMemberTokens = setOf(
         "hôm nay", "hôm qua", "ăn uống", "di chuyển", "đi lại", "nhà ở",
         "mua sắm", "giải trí", "y tế", "giáo dục", "sinh hoạt", "thu quỹ", "khác"
     )
     val seen = linkedSetOf<String>()
+    // Tách các đoạn trong subtitle theo dấu "·", làm sạch hậu tố và lấy tên thành viên hợp lệ đầu tiên
     groups.forEach { group ->
         group.transactions.forEach { item ->
             val segments = item.subtitle.split("·").map { it.trim() }
@@ -1531,17 +1666,23 @@ private fun extractMembersFromGroups(groups: List<TransactionDateGroup>): List<P
             }
         }
     }
+    // Chuyển tập tên thành viên duy nhất sang cặp (id, tên hiển thị)
     return seen.map { it to it }
 }
 
+/**
+ * Tạo danh sách tùy chọn lọc theo tháng không trùng lặp, đảm bảo luôn bao gồm nhãn tháng hiện tại.
+ */
 private fun buildResolvedMonthOptions(
     availableMonths: List<String>,
     monthText: String
 ): List<String> {
+    // Đảm bảo tháng hiện tại luôn xuất hiện đầu tiên nếu chưa có trong danh sách truyền vào
     val result = mutableListOf<String>()
     if (monthText.isNotBlank() && monthText !in availableMonths) {
         result.add(monthText)
     }
+    // Nối các tùy chọn tháng còn lại và loại bỏ mục trùng lặp
     availableMonths.forEach { option ->
         if (option !in result) {
             result.add(option)
@@ -1550,17 +1691,29 @@ private fun buildResolvedMonthOptions(
     return result
 }
 
+/**
+ * Lấy tên gọi ngắn gọn (từ cuối cùng trong họ tên đầy đủ) để hiển thị gọn trên nhãn bộ lọc.
+ */
 private fun extractShortDisplayName(fullName: String): String {
+    // Tách họ tên theo khoảng trắng và lấy từ cuối cùng làm tên rút gọn
     return fullName.trim().split(Regex("\\s+")).lastOrNull().orEmpty().ifBlank { fullName }
 }
 
+/**
+ * Chuyển đổi chuỗi số tiền VND đã định dạng sang giá trị Long có dấu (dương với khoản thu, âm với khoản chi).
+ */
 private fun parseSignedVnd(formatted: String, isIncome: Boolean): Long {
+    // Lọc lấy các chữ số, chuyển sang Long và gắn dấu dương (Thu) hoặc âm (Chi)
     val digits = formatted.filter { it.isDigit() }
     val magnitude = digits.toLongOrNull() ?: 0L
     return if (isIncome) magnitude else -magnitude
 }
 
+/**
+ * Khởi tạo dữ liệu lịch sử giao dịch mẫu phân nhóm theo ngày dùng làm giá trị mặc định khi chưa có dữ liệu truyền vào.
+ */
 private fun buildDefaultHistoryGroups(): List<TransactionDateGroup> {
+    // Trả về danh sách các nhóm giao dịch mẫu theo ngày dùng làm dữ liệu mặc định
     return listOf(
         TransactionDateGroup(
             dateHeader = "Hôm nay",
@@ -1651,6 +1804,9 @@ private fun buildDefaultHistoryGroups(): List<TransactionDateGroup> {
 
 // ====================== PREVIEW ======================
 
+/**
+ * Bản xem trước màn hình Lịch sử giao dịch ở chế độ sáng với danh sách thành viên mẫu.
+ */
 @Preview(
     name = "13 · Lịch sử giao dịch (Spendly Light)",
     showBackground = true,
@@ -1658,6 +1814,7 @@ private fun buildDefaultHistoryGroups(): List<TransactionDateGroup> {
 )
 @Composable
 fun TransactionHistoryScreenPreview() {
+    // Dựng bản xem trước màn hình lịch sử ở chế độ sáng kèm danh sách 4 thành viên mẫu
     Nhoms8Theme {
         TransactionHistoryScreen(
             availableMembers = listOf(
@@ -1670,6 +1827,9 @@ fun TransactionHistoryScreenPreview() {
     }
 }
 
+/**
+ * Bản xem trước màn hình Lịch sử giao dịch ở chế độ tối đang áp dụng từ khóa tìm kiếm, lọc danh mục và hiển thị thanh điều hướng dưới.
+ */
 @Preview(
     name = "13b · Lịch sử giao dịch (Dark + Filtered)",
     showBackground = true,
@@ -1678,6 +1838,7 @@ fun TransactionHistoryScreenPreview() {
 )
 @Composable
 private fun TransactionHistoryDarkFilteredPreview() {
+    // Dựng bản xem trước chế độ tối khi đang tìm theo từ khóa, lọc danh mục và bật thanh điều hướng dưới
     SpendlyTheme(darkTheme = true) {
         TransactionHistoryScreen(
             searchQuery = "đồ án",

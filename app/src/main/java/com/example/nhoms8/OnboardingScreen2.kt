@@ -68,9 +68,11 @@ fun OnboardingScreen2(
     onSkipClicked: () -> Unit = {},
     onContinueClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề và khởi tạo trạng thái hiệu ứng kính mờ
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Nền hữu cơ toàn màn hình chứa bố cục hướng dẫn bước 2
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -85,6 +87,7 @@ fun OnboardingScreen2(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // TOP BAR
+            // Thanh trên cùng gồm nhãn thương hiệu Spendly và nút bỏ qua
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -92,6 +95,7 @@ fun OnboardingScreen2(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Nhãn thương hiệu ứng dụng bên trái
                 Box(
                     modifier = Modifier
                         .clip(SpendlyShapeTokens.Pill)
@@ -105,6 +109,7 @@ fun OnboardingScreen2(
                     )
                 }
 
+                // Nút bỏ qua toàn bộ chuỗi hướng dẫn
                 Text(
                     text = "Bỏ qua",
                     style = MaterialTheme.typography.labelLarge,
@@ -117,6 +122,7 @@ fun OnboardingScreen2(
             }
 
             // ARTWORK GLASS CARD
+            // Thẻ kính mờ hiển thị tranh minh họa chia hóa đơn và dòng chú thích
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -126,6 +132,7 @@ fun OnboardingScreen2(
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Khung bo góc chứa tranh vẽ chia hóa đơn
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -138,6 +145,7 @@ fun OnboardingScreen2(
                         )
                     }
 
+                    // Dải thông điệp kính mờ đặt nổi ở đáy thẻ
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -161,6 +169,7 @@ fun OnboardingScreen2(
             }
 
             // TEXT BLOCK
+            // Khối nội dung giới thiệu tính năng chia tiền linh hoạt
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 6.dp)
@@ -195,12 +204,14 @@ fun OnboardingScreen2(
             }
 
             // FOOTER: DOTS + PRIMARY BUTTON
+            // Phần chân trang gồm chỉ báo bước 2/3 và nút tiếp tục
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 20.dp)
             ) {
+                // Chỉ báo vị trí trang 2 đang hoạt động (chấm giữa kéo dài)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -228,6 +239,7 @@ fun OnboardingScreen2(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
+                // Nút chuyển sang màn hình hướng dẫn cuối cùng
                 SpendlyButton(
                     text = "Tiếp tục",
                     onClick = onContinueClicked,
@@ -240,15 +252,21 @@ fun OnboardingScreen2(
     }
 }
 
+/**
+ * Vẽ tranh minh họa chia hóa đơn bằng Canvas gồm bàn tròn, phiếu hóa đơn ở giữa,
+ * các nút chia phần kết nối xung quanh và khung quét thích ứng theo giao diện sáng/tối.
+ */
 @Composable
 private fun BillSplitArtwork(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng tranh minh họa chia hóa đơn giữa các thành viên
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
+        // Vẽ nền chuyển sắc dọc tương ứng với chế độ sáng/tối
         drawRect(
             brush = Brush.verticalGradient(
                 colors = if (isDark) {
@@ -260,6 +278,7 @@ private fun BillSplitArtwork(
             size = size
         )
 
+        // Vẽ vòng trang trí gồm 16 chấm tròn màu xung quanh tâm bàn
         val ringColors = if (isDark) {
             listOf(Color(0xFF534085), Color(0xFF336A5C), Color(0xFF2E5474), Color(0xFF6B58C4))
         } else {
@@ -277,6 +296,7 @@ private fun BillSplitArtwork(
         }
 
         // Round table in center
+        // Vẽ viền ngoài và mặt bàn tròn ở trung tâm khung hình
         val tableCenter = Offset(w * 0.50f, h * 0.50f)
         val tableRadius = w * 0.36f
         drawCircle(
@@ -291,6 +311,7 @@ private fun BillSplitArtwork(
         )
 
         // Bill slip in center
+        // Vẽ tờ hóa đơn trung tâm cùng đường tiêu đề và 4 dòng món chi tiết
         val billLeft = w * 0.40f
         val billTop = h * 0.34f
         val billWidth = w * 0.20f
@@ -320,6 +341,7 @@ private fun BillSplitArtwork(
         }
 
         // Split nodes around the bill (Equal / % / Custom)
+        // Vẽ 4 nút chia phần nối bằng đường thẳng từ tâm ra bốn góc
         val nodes = listOf(
             Triple(Offset(w * 0.26f, h * 0.34f), SpendlyLavender, 14.dp.toPx()),
             Triple(Offset(w * 0.74f, h * 0.34f), SpendlyMintDeep, 14.dp.toPx()),
@@ -339,6 +361,7 @@ private fun BillSplitArtwork(
         }
 
         // Scanner frame highlight
+        // Vẽ khung viền bo tròn mô phỏng khung quét hóa đơn
         val scannerW = w * 0.54f
         val scannerH = h * 0.72f
         drawRoundRect(
@@ -350,11 +373,15 @@ private fun BillSplitArtwork(
         )
 
         // Accent coins
+        // Vẽ hai đồng xu trang trí ở phía trên khung quét
         drawCircle(color = SpendlyAmber, radius = 5.dp.toPx(), center = Offset(w * 0.40f, h * 0.25f))
         drawCircle(color = SpendlyIndigo, radius = 4.dp.toPx(), center = Offset(w * 0.62f, h * 0.25f))
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 2 ở chế độ giao diện sáng.
+ */
 @Preview(
     name = "03 · Onboarding 2 Spendly (Light)",
     showBackground = true,
@@ -362,11 +389,15 @@ private fun BillSplitArtwork(
 )
 @Composable
 fun OnboardingScreen2Preview() {
+    // Hiển thị màn hình hướng dẫn 2 trong chủ đề giao diện sáng
     SpendlyTheme(darkTheme = false) {
         OnboardingScreen2()
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 2 ở chế độ giao diện tối.
+ */
 @Preview(
     name = "03 · Onboarding 2 Spendly (Dark)",
     showBackground = true,
@@ -374,6 +405,7 @@ fun OnboardingScreen2Preview() {
 )
 @Composable
 fun OnboardingScreen2DarkPreview() {
+    // Hiển thị màn hình hướng dẫn 2 trong chủ đề giao diện tối
     SpendlyTheme(darkTheme = true) {
         OnboardingScreen2()
     }

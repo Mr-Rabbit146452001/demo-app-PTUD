@@ -101,14 +101,17 @@ fun MembersScreen(
     onAddMemberSubmit: ((name: String, phone: String, isLeader: Boolean) -> Unit)? = null,
     onMemberClicked: (GroupMember) -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề Spendly và khởi tạo trạng thái kính mờ Haze
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Khai báo trạng thái hộp thoại thêm thành viên và các trường dữ liệu nhập
     var showAddDialog by remember { mutableStateOf(false) }
     var newMemberName by remember { mutableStateOf("") }
     var newMemberPhone by remember { mutableStateOf("") }
     var newMemberIsLeader by remember { mutableStateOf(false) }
 
+    // Khởi tạo danh sách thành viên mẫu dùng khi không truyền dữ liệu từ bên ngoài
     val defaultMembers = remember {
         listOf(
             GroupMember(
@@ -150,9 +153,15 @@ fun MembersScreen(
         )
     }
 
+    // Ưu tiên danh sách thành viên truyền vào, nếu rỗng (null) thì dùng danh sách mẫu
     val members = membersList ?: defaultMembers
 
+    /**
+     * Kích hoạt thao tác thêm thành viên: mở hộp thoại nhập liệu nội bộ (sau khi đặt lại các trường)
+     * nếu có callback [onAddMemberSubmit], ngược lại gọi [onAddMemberClicked].
+     */
     fun triggerAddMember() {
+        // Mở hộp thoại nhập liệu nội bộ khi có callback submit; nếu không thì ủy quyền cho callback ngoài
         if (onAddMemberSubmit != null) {
             newMemberName = ""
             newMemberPhone = ""
@@ -163,6 +172,7 @@ fun MembersScreen(
         }
     }
 
+    // Dựng nền hữu cơ kính mờ cùng khung dọc chừa khoảng thanh trạng thái và điều hướng
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -177,6 +187,7 @@ fun MembersScreen(
             Spacer(modifier = Modifier.height(10.dp))
 
             // 1. TOP APP BAR
+            // Thanh tiêu đề gồm nút quay lại, tên/phụ đề nhóm và nút mở thao tác thêm thành viên
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,6 +259,7 @@ fun MembersScreen(
                 }
             }
 
+            // Hộp thoại thêm thành viên mới với các trường họ tên, số điện thoại và quyền trưởng nhóm
             if (showAddDialog) {
                 val fieldColors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.primaryLavender,
@@ -311,6 +323,7 @@ fun MembersScreen(
                         SpendlyButton(
                             text = "Thêm",
                             onClick = {
+                                // Xác thực tên không rỗng, gán số điện thoại mặc định nếu để trống rồi gửi dữ liệu
                                 if (newMemberName.isNotBlank()) {
                                     val phone = if (newMemberPhone.isNotBlank()) newMemberPhone else "0900 000 000"
                                     onAddMemberSubmit?.invoke(newMemberName.trim(), phone.trim(), newMemberIsLeader)
@@ -330,6 +343,7 @@ fun MembersScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Vùng nội dung cuộn dọc chứa thẻ tổng quỹ, danh sách thành viên và nút thêm thành viên
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -337,6 +351,7 @@ fun MembersScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 2. SUMMARY GRADIENT CARD
+                // Thẻ chuyển sắc nổi bật hiển thị tổng số tiền nhóm đã đóng góp và huy hiệu xác minh
                 GradientCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(18.dp)
@@ -388,6 +403,7 @@ fun MembersScreen(
                 }
 
                 // 3. MEMBERS LIST GLASS CARD
+                // Thẻ kính mờ liệt kê toàn bộ thành viên trong nhóm kèm đường ngăn cách giữa các hàng
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -410,6 +426,7 @@ fun MembersScreen(
                 }
 
                 // 4. ADD MEMBER CTA
+                // Nút hành động chính phía dưới cùng để kích hoạt luồng thêm thành viên
                 SpendlyButton(
                     text = "Thêm thành viên",
                     onClick = ::triggerAddMember,
@@ -424,11 +441,16 @@ fun MembersScreen(
     }
 }
 
+/**
+ * Hiển thị một dòng thông tin thành viên có thể nhấn chọn, gồm ảnh đại diện viết tắt,
+ * họ tên, nhãn Trưởng nhóm (nếu có), số điện thoại, trạng thái số dư theo màu và mũi tên chi tiết.
+ */
 @Composable
 private fun MemberListItemRow(
     member: GroupMember,
     onClick: () -> Unit
 ) {
+    // Lấy bảng màu giao diện và dựng hàng hiển thị thông tin một thành viên có thể nhấn chọn
     val colors = MaterialTheme.spendlyColors
 
     Row(
@@ -440,6 +462,7 @@ private fun MemberListItemRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        // Cụm bên trái gồm ảnh đại diện viết tắt, họ tên, huy hiệu trưởng nhóm và số điện thoại
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f)
@@ -472,6 +495,7 @@ private fun MemberListItemRow(
                         modifier = Modifier.weight(1f, fill = false)
                     )
 
+                    // Gắn nhãn Trưởng nhóm khi thành viên giữ vai trò quản trị quỹ
                     if (member.isLeader) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Box(
@@ -505,6 +529,7 @@ private fun MemberListItemRow(
 
         Spacer(modifier = Modifier.width(10.dp))
 
+        // Cụm bên phải hiển thị số dư theo màu trạng thái (dương/âm/cân bằng) và mũi tên chi tiết
         Row(verticalAlignment = Alignment.CenterVertically) {
             when (val balance = member.balanceStatus) {
                 is MemberBalanceStatus.Positive -> {
@@ -542,6 +567,9 @@ private fun MemberListItemRow(
     }
 }
 
+/**
+ * Xem trước màn hình Thành viên nhóm Spendly ở chế độ giao diện sáng (Light Mode).
+ */
 @Preview(
     name = "08 · Thành viên nhóm Spendly (Light)",
     showBackground = true,
@@ -549,11 +577,15 @@ private fun MemberListItemRow(
 )
 @Composable
 fun MembersScreenPreview() {
+    // Hiển thị bản xem trước danh sách thành viên ở chế độ giao diện sáng
     SpendlyTheme(darkTheme = false) {
         MembersScreen()
     }
 }
 
+/**
+ * Xem trước màn hình Thành viên nhóm Spendly ở chế độ giao diện tối (Dark Mode).
+ */
 @Preview(
     name = "08 · Thành viên nhóm Spendly (Dark)",
     showBackground = true,
@@ -561,6 +593,7 @@ fun MembersScreenPreview() {
 )
 @Composable
 fun MembersScreenDarkPreview() {
+    // Hiển thị bản xem trước danh sách thành viên ở chế độ giao diện tối
     SpendlyTheme(darkTheme = true) {
         MembersScreen()
     }

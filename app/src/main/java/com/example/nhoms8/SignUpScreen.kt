@@ -85,9 +85,11 @@ fun SignUpScreen(
     onLoginClicked: () -> Unit = {},
     onPickAvatarClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề và khởi tạo trạng thái hiệu ứng kính mờ
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Lưu trạng thái nhập liệu, ẩn/hiện mật khẩu, đồng ý điều khoản và lỗi cục bộ qua lần xoay màn hình
     var fullName by rememberSaveable { mutableStateOf("") }
     var emailOrPhone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -97,8 +99,10 @@ fun SignUpScreen(
     var agreeToTerms by rememberSaveable { mutableStateOf(true) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
+    // Ưu tiên hiển thị lỗi từ bên ngoài truyền vào trước lỗi kiểm tra cục bộ
     val activeError = errorMessage ?: localError
 
+    // Đánh giá mức độ mạnh của mật khẩu dựa trên độ dài để gắn nhãn màu trực quan
     val passwordStrengthLabel = when {
         password.isEmpty() -> null
         password.length >= 8 -> "Mạnh" to colors.mintDeep
@@ -106,6 +110,7 @@ fun SignUpScreen(
         else -> "Yếu" to colors.coralDeep
     }
 
+    // Bộ màu dùng chung cho tất cả các ô nhập liệu trong biểu mẫu đăng ký
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.primaryLavender,
         unfocusedBorderColor = colors.divider,
@@ -118,6 +123,7 @@ fun SignUpScreen(
         unfocusedTextColor = colors.textPrimary
     )
 
+    // Nền hữu cơ chứa cột nội dung cuộn dọc và tự động né bàn phím ảo
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -133,6 +139,7 @@ fun SignUpScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // 1. TOP BAR
+            // Thanh trên cùng gồm nút quay lại dạng kính mờ và huy hiệu logo Spendly
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -180,6 +187,7 @@ fun SignUpScreen(
             }
 
             // 2. TITLE & SUBTITLE
+            // Tiêu đề chính và dòng giới thiệu ngắn về màn hình tạo tài khoản
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Tạo tài khoản mới",
@@ -194,6 +202,7 @@ fun SignUpScreen(
             }
 
             // 3. AVATAR PICKER GLASS CARD
+            // Thẻ chọn ảnh đại diện gồm khung xem trước và nút mở camera/thư viện
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 hazeState = hazeState,
@@ -260,12 +269,14 @@ fun SignUpScreen(
             }
 
             // 4. REGISTRATION FORM GLASS CARD
+            // Thẻ biểu mẫu nhập thông tin đăng ký, kiểm tra hợp lệ và gửi yêu cầu tạo tài khoản
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 hazeState = hazeState,
                 contentPadding = PaddingValues(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Ô nhập họ và tên người dùng
                     OutlinedTextField(
                         value = fullName,
                         onValueChange = { fullName = it },
@@ -288,6 +299,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Ô nhập email hoặc số điện thoại dùng để đăng nhập
                     OutlinedTextField(
                         value = emailOrPhone,
                         onValueChange = { emailOrPhone = it },
@@ -310,6 +322,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Ô nhập mật khẩu kèm nhãn độ mạnh và nút bật/tắt hiển thị ký tự
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it },
@@ -361,6 +374,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Ô xác nhận lại mật khẩu để tránh nhập sai
                     OutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
@@ -400,6 +414,7 @@ fun SignUpScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
+                    // Hộp kiểm đồng ý với điều khoản sử dụng và chính sách bảo mật
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -439,6 +454,7 @@ fun SignUpScreen(
                         )
                     }
 
+                    // Khung cảnh báo lỗi khi xác thực thất bại hoặc hệ thống trả về thông báo lỗi
                     if (!activeError.isNullOrBlank()) {
                         Row(
                             modifier = Modifier
@@ -468,17 +484,21 @@ fun SignUpScreen(
                         }
                     }
 
+                    // Nút gửi đăng ký: kiểm tra mật khẩu khớp và điều khoản trước khi gọi callback
                     SpendlyButton(
                         text = if (isLoading) "Đang tạo tài khoản Firebase..." else "Tạo tài khoản",
                         onClick = {
+                            // Kiểm tra mật khẩu xác nhận phải trùng khớp với mật khẩu đã nhập
                             if (password != confirmPassword) {
                                 localError = "Mật khẩu xác nhận không khớp!"
                                 return@SpendlyButton
                             }
+                            // Yêu cầu người dùng tick đồng ý điều khoản trước khi tiếp tục
                             if (!agreeToTerms) {
                                 localError = "Vui lòng đồng ý với Điều khoản dịch vụ"
                                 return@SpendlyButton
                             }
+                            // Xóa lỗi cục bộ và kích hoạt luồng đăng ký tài khoản
                             localError = null
                             onSignUpSubmit(fullName, emailOrPhone, password)
                             onSignUpSuccess()
@@ -493,6 +513,7 @@ fun SignUpScreen(
             }
 
             // 5. FOOTER
+            // Chân trang chuyển về màn hình đăng nhập nếu người dùng đã có tài khoản
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -519,6 +540,9 @@ fun SignUpScreen(
     }
 }
 
+/**
+ * Xem trước màn hình đăng ký tài khoản ở chế độ giao diện sáng.
+ */
 @Preview(
     name = "06 · Đăng ký Spendly (Light)",
     showBackground = true,
@@ -526,11 +550,15 @@ fun SignUpScreen(
 )
 @Composable
 fun SignUpScreenPreview() {
+    // Hiển thị bản xem trước màn hình đăng ký ở giao diện sáng
     SpendlyTheme(darkTheme = false) {
         SignUpScreen()
     }
 }
 
+/**
+ * Xem trước màn hình đăng ký tài khoản ở chế độ giao diện tối.
+ */
 @Preview(
     name = "06 · Đăng ký Spendly (Dark)",
     showBackground = true,
@@ -538,6 +566,7 @@ fun SignUpScreenPreview() {
 )
 @Composable
 fun SignUpScreenDarkPreview() {
+    // Hiển thị bản xem trước màn hình đăng ký ở giao diện tối
     SpendlyTheme(darkTheme = true) {
         SignUpScreen()
     }

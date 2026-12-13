@@ -65,9 +65,11 @@ fun OnboardingScreen1(
     onSkipClicked: () -> Unit = {},
     onContinueClicked: () -> Unit = {}
 ) {
+    // Lấy bảng màu chủ đề và khởi tạo trạng thái hiệu ứng kính mờ
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // Nền hữu cơ toàn màn hình chứa bố cục hướng dẫn theo chiều dọc
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -82,6 +84,7 @@ fun OnboardingScreen1(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // TOP BAR
+            // Thanh trên cùng gồm nhãn thương hiệu Spendly và nút bỏ qua hướng dẫn
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -89,6 +92,7 @@ fun OnboardingScreen1(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Nhãn tên ứng dụng ở góc trái
                 Box(
                     modifier = Modifier
                         .clip(SpendlyShapeTokens.Pill)
@@ -102,6 +106,7 @@ fun OnboardingScreen1(
                     )
                 }
 
+                // Nút bỏ qua để đi thẳng tới màn hình tiếp theo
                 Text(
                     text = "Bỏ qua",
                     style = MaterialTheme.typography.labelLarge,
@@ -114,6 +119,7 @@ fun OnboardingScreen1(
             }
 
             // ARTWORK GLASS CARD
+            // Thẻ kính mờ chứa tranh minh họa quản lý quỹ nhóm và dòng thông điệp nổi bật
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -123,6 +129,7 @@ fun OnboardingScreen1(
                 contentPadding = PaddingValues(14.dp)
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    // Khung bo góc hiển thị tranh minh họa nhóm làm việc
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -135,6 +142,7 @@ fun OnboardingScreen1(
                         )
                     }
 
+                    // Dải chú thích kính mờ nằm đè ở mép dưới thẻ
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -158,6 +166,7 @@ fun OnboardingScreen1(
             }
 
             // TEXT BLOCK
+            // Khối văn bản gồm nhãn chủ đề, tiêu đề chính và mô tả ngắn gọn
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(horizontal = 6.dp)
@@ -192,12 +201,14 @@ fun OnboardingScreen1(
             }
 
             // FOOTER: DOTS + PRIMARY BUTTON
+            // Phần chân trang gồm chỉ báo bước 1/3 và nút tiếp tục
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 20.dp)
             ) {
+                // Chỉ báo vị trí trang hiện tại (chấm đầu tiên kéo dài)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -225,6 +236,7 @@ fun OnboardingScreen1(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
+                // Nút chính chuyển sang màn hình hướng dẫn tiếp theo
                 SpendlyButton(
                     text = "Tiếp tục",
                     onClick = onContinueClicked,
@@ -237,15 +249,21 @@ fun OnboardingScreen1(
     }
 }
 
+/**
+ * Vẽ tranh minh họa quản lý tài chính nhóm bằng Canvas gồm khung cửa sổ, bàn làm việc,
+ * ba thành viên cùng máy tính bảng hiển thị biểu đồ tròn theo giao diện sáng/tối.
+ */
 @Composable
 private fun TeamFinanceArtwork(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    // Khung vẽ Canvas dựng tranh minh họa nhóm cùng quản lý tài chính
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
 
+        // Vẽ nền chuyển sắc dọc thích ứng theo chế độ sáng hoặc tối
         drawRect(
             brush = Brush.verticalGradient(
                 colors = if (isDark) {
@@ -258,6 +276,7 @@ private fun TeamFinanceArtwork(
         )
 
         // Window frame
+        // Tính tọa độ và vẽ khung nền trời bên trong cửa sổ
         val windowLeft = w * 0.20f
         val windowTop = h * 0.08f
         val windowWidth = w * 0.60f
@@ -277,6 +296,7 @@ private fun TeamFinanceArtwork(
             size = Size(windowWidth, windowHeight)
         )
 
+        // Vẽ 3 lớp đồi núi lượn sóng tạo chiều sâu cảnh quan ngoài cửa sổ
         val ridgeColors = if (isDark) {
             listOf(Color(0xFF4B3D78), Color(0xFF3A675D), Color(0xFF2A4D46))
         } else {
@@ -298,6 +318,7 @@ private fun TeamFinanceArtwork(
             drawPath(terracePath, color = ridgeColors[i])
         }
 
+        // Vẽ khung viền bao quanh cửa sổ
         drawRect(
             color = if (isDark) Color(0xFF6B58C4) else Color.White,
             topLeft = Offset(windowLeft, windowTop),
@@ -306,6 +327,7 @@ private fun TeamFinanceArtwork(
         )
 
         // Table
+        // Vẽ mặt bàn và hai chân bàn làm việc ở giữa khung hình
         val tableTopY = h * 0.56f
         drawRoundRect(
             color = if (isDark) Color(0xFF4C3D70) else Color(0xFFDCCFF6),
@@ -327,6 +349,7 @@ private fun TeamFinanceArtwork(
         )
 
         // Three teammates
+        // Vẽ ba thành viên trong nhóm với tóc, khuôn mặt và màu áo đặc trưng
         // Member 1 (Lavender shirt)
         drawCircle(color = Color(0xFF3B271E), radius = 14.dp.toPx(), center = Offset(w * 0.30f, h * 0.37f))
         drawCircle(color = Color(0xFFF6D6BD), radius = 11.dp.toPx(), center = Offset(w * 0.31f, h * 0.385f))
@@ -358,6 +381,7 @@ private fun TeamFinanceArtwork(
         )
 
         // Tablet with pie chart on table
+        // Vẽ máy tính bảng đặt trên bàn kèm biểu đồ tròn hai mảng màu
         drawRoundRect(
             color = SpendlyLavenderDeep,
             topLeft = Offset(w * 0.37f, tableTopY - 14.dp.toPx()),
@@ -388,11 +412,15 @@ private fun TeamFinanceArtwork(
         )
 
         // Gold coins & notebook
+        // Vẽ các đồng xu điểm nhấn trên mặt bàn
         drawCircle(color = SpendlyAmber, radius = 4.dp.toPx(), center = Offset(w * 0.56f, tableTopY + 5.dp.toPx()))
         drawCircle(color = SpendlyIndigo, radius = 4.dp.toPx(), center = Offset(w * 0.60f, tableTopY + 5.dp.toPx()))
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 1 ở chế độ giao diện sáng.
+ */
 @Preview(
     name = "02 · Onboarding 1 Spendly (Light)",
     showBackground = true,
@@ -400,11 +428,15 @@ private fun TeamFinanceArtwork(
 )
 @Composable
 fun OnboardingScreen1Preview() {
+    // Hiển thị màn hình hướng dẫn 1 trong chủ đề giao diện sáng
     SpendlyTheme(darkTheme = false) {
         OnboardingScreen1()
     }
 }
 
+/**
+ * Xem trước màn hình hướng dẫn 1 ở chế độ giao diện tối.
+ */
 @Preview(
     name = "02 · Onboarding 1 Spendly (Dark)",
     showBackground = true,
@@ -412,6 +444,7 @@ fun OnboardingScreen1Preview() {
 )
 @Composable
 fun OnboardingScreen1DarkPreview() {
+    // Hiển thị màn hình hướng dẫn 1 trong chủ đề giao diện tối
     SpendlyTheme(darkTheme = true) {
         OnboardingScreen1()
     }

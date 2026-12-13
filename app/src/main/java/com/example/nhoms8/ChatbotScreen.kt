@@ -128,11 +128,13 @@ fun ChatbotScreen(
     onConfirmDisbursement: (String) -> Unit = {},
     onEditDisbursement: (ChatDisbursementProposal) -> Unit = {}
 ) {
+    // Khởi tạo ngữ cảnh, bảng màu, trạng thái kính mờ và nội dung ô nhập tin nhắn
     val context = LocalContext.current
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
     var inputText by remember { mutableStateOf("") }
 
+    // Bố cục toàn màn hình trên nền hữu cơ có hỗ trợ đệm thanh trạng thái và bàn phím
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
@@ -161,10 +163,12 @@ fun ChatbotScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        // Cụm bên trái: nút quay lại, avatar FinSprout và thông tin trạng thái/nhóm
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
+                            // Nút quay lại màn hình trước
                             IconButton(onClick = onBackClicked) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -211,6 +215,7 @@ fun ChatbotScreen(
                             }
                         }
 
+                        // Nút làm mới hội thoại và hiển thị thông báo ngắn cho người dùng
                         IconButton(
                             onClick = {
                                 onClearChat()
@@ -247,6 +252,7 @@ fun ChatbotScreen(
                 prompts = FIN_SPROUT_QUICK_PROMPTS,
                 hazeState = hazeState,
                 onPromptSelected = { prompt ->
+                    // Gửi ngay câu hỏi gợi ý được chọn và xóa trắng ô nhập
                     onSendMessage(prompt)
                     inputText = ""
                 },
@@ -258,6 +264,7 @@ fun ChatbotScreen(
                 inputText = inputText,
                 onInputChange = { inputText = it },
                 onSend = {
+                    // Cắt khoảng trắng thừa và chỉ gửi khi người dùng có nhập nội dung
                     val trimmed = inputText.trim()
                     if (trimmed.isNotEmpty()) {
                         onSendMessage(trimmed)
@@ -282,8 +289,10 @@ internal fun FinSproutAvatarBadge(
     size: Dp = 36.dp,
     showOnlineDot: Boolean = true
 ) {
+    // Lấy bảng màu theme hiện tại
     val colors = MaterialTheme.spendlyColors
     Box(contentAlignment = Alignment.BottomEnd) {
+        // Khung bo góc chứa ảnh đại diện động của trợ lý FinSprout
         Box(
             modifier = Modifier
                 .size(size)
@@ -295,6 +304,7 @@ internal fun FinSproutAvatarBadge(
                 modifier = Modifier.fillMaxSize()
             )
         }
+        // Hiển thị chấm xanh trạng thái trực tuyến ở góc dưới phải khi được bật
         if (showOnlineDot) {
             Box(
                 modifier = Modifier
@@ -322,11 +332,13 @@ internal fun FinSproutMessageList(
     onConfirmDisbursement: (String) -> Unit = {},
     onEditDisbursement: (ChatDisbursementProposal) -> Unit = {}
 ) {
+    // Khởi tạo trạng thái cuộn danh sách và tính khoảng đệm theo chế độ thu gọn hay đầy đủ
     val listState = rememberLazyListState()
     val horizontalPad = if (compact) 12.dp else 16.dp
     val verticalPad = if (compact) 8.dp else 12.dp
     val itemSpacing = if (compact) 10.dp else 14.dp
 
+    // Tự động cuộn mượt xuống mục cuối cùng mỗi khi có tin nhắn mới hoặc bot bắt đầu gõ
     LaunchedEffect(messages.size, isTyping) {
         val total = messages.size + (if (showIntroCard) 1 else 0) + (if (isTyping) 1 else 0)
         if (total > 0) {
@@ -334,18 +346,21 @@ internal fun FinSproutMessageList(
         }
     }
 
+    // Danh sách hội thoại cuộn dọc gồm thẻ mở đầu, các bong bóng tin nhắn và chỉ báo đang gõ
     LazyColumn(
         state = listState,
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = horizontalPad, vertical = verticalPad),
         verticalArrangement = Arrangement.spacedBy(itemSpacing)
     ) {
+        // Thẻ giới thiệu đầu cuộc trò chuyện (nếu được bật)
         if (showIntroCard) {
             item(key = "intro_card") {
                 FinSproutIntroCard(hazeState = hazeState)
             }
         }
 
+        // Hiển thị lần lượt từng tin nhắn theo vai trò người dùng hoặc trợ lý AI
         items(messages, key = { it.id }) { message ->
             if (message.isFromUser) {
                 UserMessageBubble(message = message)
@@ -361,6 +376,7 @@ internal fun FinSproutMessageList(
             }
         }
 
+        // Hiệu ứng ba chấm nhấp nháy khi trợ lý đang soạn câu trả lời
         if (isTyping) {
             item(key = "typing_indicator") {
                 BotTypingBubble(hazeState = hazeState)
@@ -380,6 +396,7 @@ internal fun FinSproutQuickPromptRow(
     modifier: Modifier = Modifier,
     contentHorizontalPadding: Dp = 14.dp
 ) {
+    // Lấy bảng màu theme và hiển thị hàng chip gợi ý câu hỏi cuộn ngang dạng kính mờ
     val colors = MaterialTheme.spendlyColors
     LazyRow(
         modifier = modifier.fillMaxWidth(),
@@ -422,9 +439,11 @@ internal fun FinSproutChatInputBar(
     compact: Boolean = false,
     onScanReceiptClick: (() -> Unit)? = null
 ) {
+    // Lấy bảng màu và kiểm tra có nội dung hợp lệ hay chưa để bật/tắt nút gửi
     val colors = MaterialTheme.spendlyColors
     val canSend = inputText.isNotBlank()
 
+    // Khung kính mờ chứa nút quét hóa đơn, ô nhập văn bản và nút gửi tin nhắn
     GlassCard(
         modifier = modifier,
         hazeState = hazeState,
@@ -438,6 +457,7 @@ internal fun FinSproutChatInputBar(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Nút mở tính năng quét hóa đơn AI (chỉ hiện khi màn hình truyền callback)
             if (onScanReceiptClick != null) {
                 Box(
                     modifier = Modifier
@@ -458,6 +478,7 @@ internal fun FinSproutChatInputBar(
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
+            // Ô nhập tin nhắn một dòng hỗ trợ nhấn phím Send trên bàn phím
             OutlinedTextField(
                 value = inputText,
                 onValueChange = onInputChange,
@@ -488,6 +509,7 @@ internal fun FinSproutChatInputBar(
                 singleLine = true
             )
 
+            // Nút gửi tin nhắn hình tròn chuyển sắc Lavender khi có nội dung hợp lệ
             Box(
                 modifier = Modifier
                     .size(if (compact) 42.dp else 46.dp)
@@ -515,14 +537,22 @@ internal fun FinSproutChatInputBar(
     }
 }
 
+/**
+ * Thẻ giới thiệu đầu cuộc trò chuyện FinSprout (hiện đang để trống làm vị trí giữ chỗ).
+ */
 @Composable
 private fun FinSproutIntroCard(hazeState: HazeState?) {
+    // Khai báo sẵn bảng màu theme cho vị trí giữ chỗ thẻ giới thiệu đầu hội thoại
     val colors = MaterialTheme.spendlyColors
 
 }
 
+/**
+ * Bong bóng tin nhắn của người dùng căn phải với nền chuyển sắc Lavender và thời gian gửi.
+ */
 @Composable
 private fun UserMessageBubble(message: ChatMessage) {
+    // Lấy bảng màu và định nghĩa khung bo góc bất đối xứng cho bong bóng căn phải
     val colors = MaterialTheme.spendlyColors
     val bubbleShape = RoundedCornerShape(
         topStart = 18.dp,
@@ -530,6 +560,7 @@ private fun UserMessageBubble(message: ChatMessage) {
         bottomStart = 18.dp,
         bottomEnd = 18.dp
     )
+    // Căn phải bong bóng tin nhắn chuyển sắc Lavender kèm thời gian gửi phía dưới
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End
@@ -571,6 +602,9 @@ private fun UserMessageBubble(message: ChatMessage) {
     }
 }
 
+/**
+ * Bong bóng tin nhắn phản hồi từ FinSprout AI kèm avatar, thời gian gửi và các thẻ hành động đề xuất (chi tiêu, nhắc nợ, giải ngân).
+ */
 @Composable
 private fun BotMessageBubble(
     message: ChatMessage,
@@ -580,6 +614,7 @@ private fun BotMessageBubble(
     onConfirmDisbursement: (String) -> Unit = {},
     onEditDisbursement: (ChatDisbursementProposal) -> Unit = {}
 ) {
+    // Lấy ngữ cảnh hệ thống, bảng màu và khung bo góc bất đối xứng cho bong bóng trợ lý
     val context = LocalContext.current
     val colors = MaterialTheme.spendlyColors
     val bubbleShape = RoundedCornerShape(
@@ -589,6 +624,7 @@ private fun BotMessageBubble(
         bottomEnd = 18.dp
     )
 
+    // Bố cục căn trái gồm avatar FinSprout, nội dung phản hồi và các thẻ hành động đi kèm
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
@@ -603,6 +639,7 @@ private fun BotMessageBubble(
         Column(
             modifier = Modifier.fillMaxWidth(0.90f)
         ) {
+            // Bong bóng văn bản phản hồi kính mờ từ trợ lý AI
             Box(
                 modifier = Modifier
                     .spendlyGlassSurface(
@@ -620,6 +657,7 @@ private fun BotMessageBubble(
                 )
             }
 
+            // Hiển thị thẻ xác nhận khoản chi khi AI trích xuất được đề xuất chi tiêu
             message.expenseProposal?.let { proposal ->
                 Spacer(modifier = Modifier.height(8.dp))
                 ExpenseActionCard(
@@ -629,6 +667,7 @@ private fun BotMessageBubble(
                 )
             }
 
+            // Hiển thị thẻ gợi ý nhắc nợ kèm thao tác sao chép vào bộ nhớ tạm và thông báo Toast
             message.reminderProposal?.let { reminder ->
                 Spacer(modifier = Modifier.height(8.dp))
                 ReminderActionCard(
@@ -647,6 +686,7 @@ private fun BotMessageBubble(
                 )
             }
 
+            // Hiển thị thẻ đề xuất giải ngân quỹ khi AI tạo bảng phân bổ
             message.disbursementProposal?.let { disbursement ->
                 Spacer(modifier = Modifier.height(8.dp))
                 DisbursementActionCard(
@@ -657,6 +697,7 @@ private fun BotMessageBubble(
                 )
             }
 
+            // Mốc thời gian gửi phản hồi
             Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = message.timestampFormatted,
@@ -668,12 +709,16 @@ private fun BotMessageBubble(
     }
 }
 
+/**
+ * Thẻ đề xuất khoản chi từ AI hiển thị tiêu đề, danh mục, người trả, số tiền, cách chia và nút xác nhận lưu vào quỹ.
+ */
 @Composable
 private fun ExpenseActionCard(
     proposal: ChatExpenseProposal,
     onConfirm: () -> Unit,
     hazeState: HazeState?
 ) {
+    // Lấy bảng màu và hiển thị thẻ kính mờ đổi sang sắc xanh mint khi khoản chi đã được lưu
     val colors = MaterialTheme.spendlyColors
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -686,6 +731,7 @@ private fun ExpenseActionCard(
         },
         contentPadding = PaddingValues(13.dp)
     ) {
+        // Hàng tiêu đề: biểu tượng hóa đơn, tên khoản chi, danh mục/người trả và số tiền
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -739,6 +785,7 @@ private fun ExpenseActionCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Hàng chân thẻ: tóm tắt cách chia tiền và nhãn đã lưu hoặc nút xác nhận lưu
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -786,12 +833,16 @@ private fun ExpenseActionCard(
     }
 }
 
+/**
+ * Thẻ đề xuất tin nhắn nhắc nợ hiển thị người nhận, số tiền, nội dung gợi ý và nút sao chép nhanh.
+ */
 @Composable
 private fun ReminderActionCard(
     reminder: ChatReminderProposal,
     onCopy: () -> Unit,
     hazeState: HazeState?
 ) {
+    // Lấy bảng màu và hiển thị thẻ kính mờ chứa gợi ý tin nhắn nhắc nợ
     val colors = MaterialTheme.spendlyColors
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -799,6 +850,7 @@ private fun ReminderActionCard(
         shape = SpendlyShapeTokens.CardSmall,
         contentPadding = PaddingValues(13.dp)
     ) {
+        // Tiêu đề hiển thị tên người nhận và số tiền cần nhắc
         Text(
             text = "💌 Nhắc bạn ${reminder.recipientName} (${reminder.amountFormatted})",
             style = MaterialTheme.typography.titleSmall,
@@ -807,6 +859,7 @@ private fun ReminderActionCard(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Khung trích dẫn nội dung tin nhắn gợi ý in nghiêng
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = colors.lavenderContainer.copy(alpha = if (colors.isDark) 0.25f else 0.50f),
@@ -825,6 +878,7 @@ private fun ReminderActionCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Nút sao chép nhanh nội dung tin nhắn căn phải
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End
@@ -839,6 +893,9 @@ private fun ReminderActionCard(
     }
 }
 
+/**
+ * Thẻ đề xuất giải ngân quỹ hiển thị tài khoản nguồn, danh sách người nhận, thông báo lỗi (nếu có) cùng nút xác nhận giải ngân hoặc chỉnh sửa bảng.
+ */
 @Composable
 private fun DisbursementActionCard(
     proposal: ChatDisbursementProposal,
@@ -846,6 +903,7 @@ private fun DisbursementActionCard(
     onEdit: () -> Unit,
     hazeState: HazeState?
 ) {
+    // Lấy bảng màu và khung thẻ kính mờ chuyển sang nền xanh mint sau khi giải ngân xong
     val colors = MaterialTheme.spendlyColors
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -858,6 +916,7 @@ private fun DisbursementActionCard(
         },
         contentPadding = PaddingValues(13.dp)
     ) {
+        // Hàng tiêu đề: biểu tượng ví, tên đợt giải ngân, quỹ nguồn và tổng số tiền
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -911,6 +970,7 @@ private fun DisbursementActionCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Bảng chi tiết từng thành viên nhận giải ngân, số tài khoản MockBank và dòng tổng cộng
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = colors.lavenderContainer.copy(alpha = if (colors.isDark) 0.20f else 0.42f),
@@ -979,6 +1039,7 @@ private fun DisbursementActionCard(
             }
         }
 
+        // Khung cảnh báo màu đỏ san hô nếu quá trình kiểm tra hoặc giải ngân phát sinh lỗi
         if (!proposal.errorMessage.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(8.dp))
             Surface(
@@ -1013,6 +1074,7 @@ private fun DisbursementActionCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
+        // Chân thẻ: hiện mã lô & huy hiệu đã giải ngân, hoặc cụm nút xác nhận và chỉnh sửa bảng
         if (proposal.isConfirmed) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1079,8 +1141,12 @@ private fun DisbursementActionCard(
     }
 }
 
+/**
+ * Bong bóng hiệu ứng ba chấm nhấp nháy báo hiệu trợ lý FinSprout AI đang soạn phản hồi.
+ */
 @Composable
 private fun BotTypingBubble(hazeState: HazeState?) {
+    // Lấy bảng màu và cấu hình hoạt ảnh nhấp nháy lệch nhịp cho 3 dấu chấm đang gõ
     val colors = MaterialTheme.spendlyColors
     val transition = rememberInfiniteTransition(label = "dots")
     val dotAlpha1 by transition.animateFloat(
@@ -1111,6 +1177,7 @@ private fun BotTypingBubble(hazeState: HazeState?) {
         label = "dot3"
     )
 
+    // Bong bóng kính mờ căn trái chứa 3 chấm tròn đổi độ mờ liên tục
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start
@@ -1136,19 +1203,25 @@ private fun BotTypingBubble(hazeState: HazeState?) {
     }
 }
 
+/**
+ * Biểu tượng mầm cây FinSprout được vẽ bằng Canvas gồm thân và hai nhánh lá.
+ */
 @Composable
 internal fun SproutIconBot(color: Color, modifier: Modifier = Modifier) {
+    // Vẽ biểu tượng mầm cây gồm thân chính và hai nhánh lá đối xứng bằng Canvas
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val stroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
+        // Vẽ thân mầm cây uốn nhẹ ở giữa
         val stem = Path().apply {
             moveTo(w * 0.50f, h * 0.88f)
             cubicTo(w * 0.50f, h * 0.65f, w * 0.52f, h * 0.45f, w * 0.50f, h * 0.25f)
         }
         drawPath(path = stem, color = color, style = stroke)
 
+        // Vẽ chiếc lá vươn sang bên trái
         val leftLeaf = Path().apply {
             moveTo(w * 0.50f, h * 0.55f)
             cubicTo(w * 0.35f, h * 0.52f, w * 0.18f, h * 0.35f, w * 0.32f, h * 0.30f)
@@ -1156,6 +1229,7 @@ internal fun SproutIconBot(color: Color, modifier: Modifier = Modifier) {
         }
         drawPath(leftLeaf, color = color, style = stroke)
 
+        // Vẽ chiếc lá vươn sang bên phải
         val rightLeaf = Path().apply {
             moveTo(w * 0.50f, h * 0.42f)
             cubicTo(w * 0.62f, h * 0.38f, w * 0.82f, h * 0.22f, w * 0.70f, h * 0.18f)
@@ -1165,6 +1239,9 @@ internal fun SproutIconBot(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Bản xem trước màn hình trợ lý AI FinSprout ở chế độ sáng kèm hội thoại và thẻ đề xuất chi tiêu mẫu.
+ */
 @Preview(
     name = "16 · Trợ lý AI FinSprout (Spendly Lavender)",
     showBackground = true,
@@ -1172,6 +1249,7 @@ internal fun SproutIconBot(color: Color, modifier: Modifier = Modifier) {
 )
 @Composable
 fun ChatbotScreenPreview() {
+    // Khởi tạo danh sách tin nhắn hội thoại mẫu kèm thẻ đề xuất chi tiêu
     val sampleMessages = remember {
         listOf(
             ChatMessage(
@@ -1204,6 +1282,7 @@ fun ChatbotScreenPreview() {
         )
     }
 
+    // Hiển thị bản xem trước ChatbotScreen trong giao diện sáng
     Nhoms8Theme {
         ChatbotScreen(
             messages = sampleMessages,
@@ -1213,6 +1292,9 @@ fun ChatbotScreenPreview() {
     }
 }
 
+/**
+ * Bản xem trước màn hình trợ lý AI FinSprout ở chế độ tối.
+ */
 @Preview(
     name = "16b · Trợ lý AI FinSprout (Dark Mode)",
     showBackground = true,
@@ -1220,6 +1302,7 @@ fun ChatbotScreenPreview() {
 )
 @Composable
 private fun ChatbotScreenDarkPreview() {
+    // Hiển thị bản xem trước ChatbotScreen trong chế độ tối với tin nhắn chào mẫu
     SpendlyTheme(darkTheme = true) {
         ChatbotScreen(
             messages = listOf(

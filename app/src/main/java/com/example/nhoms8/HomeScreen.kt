@@ -1,5 +1,8 @@
 package com.example.nhoms8
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,13 +51,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.example.nhoms8.core.designsystem.GlassCard
 import com.example.nhoms8.core.designsystem.GradientCard
 import com.example.nhoms8.core.designsystem.OrganicBackground
@@ -78,6 +88,8 @@ import com.example.nhoms8.ui.theme.SpendlyTheme
 import com.example.nhoms8.ui.theme.spendlyColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Các Tab của thanh điều hướng đáy (Bottom Navigation)
@@ -166,15 +178,56 @@ fun HomeScreen(
     onRefreshBankClicked: () -> Unit = {},
     onManageBankClicked: () -> Unit = {}
 ) {
-    // Khởi tạo trạng thái kính mờ Haze và tab đang chọn của thanh điều hướng nội bộ
+    // Khởi tạo trạng thái kính mờ Haze và 1 Animatable duy nhất chạy thuần trên GPU (0 Recomposition/frame)
     val hazeState = rememberHazeState()
     var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
+    var launchingTileId by remember { mutableStateOf<String?>(null) }
+    val launchProgress = remember { Animatable(0f) }
+    val launchScope = rememberCoroutineScope()
+    val smoothOutEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
 
-    // Bố cục toàn màn hình trên nền hữu cơ, gồm vùng nội dung cuộn và thanh điều hướng đáy tùy chọn
+    /**
+     * Chạy hiệu ứng phóng to nút bấm, đổ bóng mềm và ngả bóng nền thuần GPU rồi gối nhịp chuyển màn liền mạch.
+     */
+    fun launchFeatureWithEffect(tileId: String, action: () -> Unit) {
+        // Bỏ qua nếu đang trong nhịp chuyển màn để tránh bấm trùng
+        if (launchingTileId != null) return
+        launchingTileId = tileId
+        launchScope.launch {
+            launchProgress.snapTo(0f)
+            // Đẩy hoạt ảnh phóng to - ngả bóng mượt đồng thời kích hoạt điều hướng gối nhịp ở 145ms
+            val animJob = launch {
+                launchProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 220, easing = smoothOutEasing)
+                )
+            }
+            delay(145L)
+            action()
+            animJob.join()
+            delay(220L)
+            launchProgress.snapTo(0f)
+            launchingTileId = null
+        }
+    }
+
+    // Bố cục toàn màn hình trên nền hữu cơ, gồm lớp ngả bóng vẽ thuần GPU (drawBehind) và vùng nội dung
     OrganicBackground(
         modifier = Modifier.fillMaxSize(),
         hazeState = hazeState
     ) {
+        // Lớp ngả bóng tối mềm đọc tiến độ trực tiếp trong pha Draw (không gây Recomposition)
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val p = launchProgress.value
+                    if (p > 0.001f) {
+                        drawRect(color = Color(0xFF140D26).copy(alpha = p * 0.28f))
+                    }
+                }
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -189,32 +242,54 @@ fun HomeScreen(
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // 1. TOP GREETING HEADER
-                HomeGreetingHeader(
-                    userName = userName,
-                    userInitials = userInitials,
-                    hazeState = hazeState,
-                    onNotificationClicked = onNotificationClicked
-                )
+                // 1. TOP GREETING HEADER (lùi nhẹ & ngả tối thuần GPU trong graphicsLayer)
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        val p = launchProgress.value
+                        alpha = 1f - p * 0.42f
+                        val s = 1f - p * 0.025f
+                        scaleX = s
+                        scaleY = s
+                    }
+                ) {
+                    HomeGreetingHeader(
+                        userName = userName,
+                        userInitials = userInitials,
+                        hazeState = hazeState,
+                        onNotificationClicked = onNotificationClicked
+                    )
+                }
 
-                // 2. HERO MOCKBANK BALANCE CARD (PURPLE GRADIENT)
-                MockBankHeroBalanceCard(
-                    bankAccountNumber = bankAccountNumber,
-                    bankOwnerName = bankOwnerName.ifBlank { userName },
-                    bankBalanceVndFormatted = bankBalanceVndFormatted,
-                    bankTokenBalanceFormatted = bankTokenBalanceFormatted,
-                    isLoading = isBankLoading,
-                    errorMessage = bankErrorMessage,
-                    onManageClicked = onManageBankClicked
-                )
+                // 2. HERO MOCKBANK BALANCE CARD (lùi nhẹ & ngả tối thuần GPU trong graphicsLayer)
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        val p = launchProgress.value
+                        alpha = 1f - p * 0.42f
+                        val s = 1f - p * 0.025f
+                        scaleX = s
+                        scaleY = s
+                    }
+                ) {
+                    MockBankHeroBalanceCard(
+                        bankAccountNumber = bankAccountNumber,
+                        bankOwnerName = bankOwnerName.ifBlank { userName },
+                        bankBalanceVndFormatted = bankBalanceVndFormatted,
+                        bankTokenBalanceFormatted = bankTokenBalanceFormatted,
+                        isLoading = isBankLoading,
+                        errorMessage = bankErrorMessage,
+                        onManageClicked = onManageBankClicked
+                    )
+                }
 
-                // 3. FEATURE GRID (2x2 LARGE ACTION TILES)
+                // 3. FEATURE GRID (2x2 LARGE ACTION TILES WITH SMOOTH GPU ZOOM & SHADOW)
                 HomeQuickActionsGrid(
                     hazeState = hazeState,
-                    onAddExpenseClicked = onAddExpenseClicked,
-                    onTopUpFundClicked = onTopUpFundClicked,
-                    onSettlementClicked = onSettlementClicked,
-                    onReportsClicked = onReportsClicked
+                    launchingTileId = launchingTileId,
+                    launchProgressProvider = { launchProgress.value },
+                    onAddExpenseClicked = { launchFeatureWithEffect("expense", onAddExpenseClicked) },
+                    onTopUpFundClicked = { launchFeatureWithEffect("income", onTopUpFundClicked) },
+                    onSettlementClicked = { launchFeatureWithEffect("settlement", onSettlementClicked) },
+                    onReportsClicked = { launchFeatureWithEffect("reports", onReportsClicked) }
                 )
 
                 // 4. BOTTOM SPACER FOR OVERLAID 5-TAB SPENDLY BOTTOM BAR
@@ -756,13 +831,18 @@ private fun MockBankHeroBalanceCard(
 @Composable
 private fun HomeQuickActionsGrid(
     hazeState: HazeState,
+    launchingTileId: String?,
+    launchProgressProvider: () -> Float,
     onAddExpenseClicked: () -> Unit,
     onTopUpFundClicked: () -> Unit,
     onSettlementClicked: () -> Unit,
     onReportsClicked: () -> Unit
 ) {
-    // Lấy bảng màu theme hiện tại cho khu vực lưới chức năng chính
+    // Lấy bảng màu theme hiện tại và xác định hàng nào chứa nút đang phóng to để nâng zIndex
     val colors = MaterialTheme.spendlyColors
+    val isAnyLaunching = launchingTileId != null
+    val row1Launching = launchingTileId == "expense" || launchingTileId == "income"
+    val row2Launching = launchingTileId == "settlement" || launchingTileId == "reports"
 
     // Cột chứa tiêu đề mục và 2 hàng ô chức năng kính mờ dạng lưới 2x2
     Column(
@@ -772,12 +852,17 @@ private fun HomeQuickActionsGrid(
         Text(
             text = "Chức năng chính",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = colors.textPrimary
+            color = colors.textPrimary,
+            modifier = Modifier.graphicsLayer {
+                alpha = 1f - launchProgressProvider() * 0.42f
+            }
         )
 
         // Hàng 1: Thêm khoản chi mới và Nạp tiền vào quỹ
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .zIndex(if (row1Launching) 10f else 0f),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             QuickActionGlassTile(
@@ -787,6 +872,9 @@ private fun HomeQuickActionsGrid(
                 iconTint = colors.coralDeep,
                 iconBg = colors.coralContainer,
                 hazeState = hazeState,
+                isLaunching = launchingTileId == "expense",
+                isDimmed = isAnyLaunching && launchingTileId != "expense",
+                launchProgressProvider = launchProgressProvider,
                 onClick = onAddExpenseClicked,
                 modifier = Modifier.weight(1f)
             )
@@ -797,6 +885,9 @@ private fun HomeQuickActionsGrid(
                 iconTint = colors.mintDeep,
                 iconBg = colors.mintContainer,
                 hazeState = hazeState,
+                isLaunching = launchingTileId == "income",
+                isDimmed = isAnyLaunching && launchingTileId != "income",
+                launchProgressProvider = launchProgressProvider,
                 onClick = onTopUpFundClicked,
                 modifier = Modifier.weight(1f)
             )
@@ -804,7 +895,9 @@ private fun HomeQuickActionsGrid(
 
         // Hàng 2: Đối soát công nợ và Báo cáo biểu đồ thu chi
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .zIndex(if (row2Launching) 10f else 0f),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             QuickActionGlassTile(
@@ -814,6 +907,9 @@ private fun HomeQuickActionsGrid(
                 iconTint = colors.deepLavender,
                 iconBg = colors.lavenderContainer,
                 hazeState = hazeState,
+                isLaunching = launchingTileId == "settlement",
+                isDimmed = isAnyLaunching && launchingTileId != "settlement",
+                launchProgressProvider = launchProgressProvider,
                 onClick = onSettlementClicked,
                 modifier = Modifier.weight(1f)
             )
@@ -824,6 +920,9 @@ private fun HomeQuickActionsGrid(
                 iconTint = colors.sky,
                 iconBg = colors.sky.copy(alpha = if (colors.isDark) 0.24f else 0.16f),
                 hazeState = hazeState,
+                isLaunching = launchingTileId == "reports",
+                isDimmed = isAnyLaunching && launchingTileId != "reports",
+                launchProgressProvider = launchProgressProvider,
                 onClick = onReportsClicked,
                 modifier = Modifier.weight(1f)
             )
@@ -832,7 +931,8 @@ private fun HomeQuickActionsGrid(
 }
 
 /**
- * Ô chức năng kính mờ có thể bấm gồm biểu tượng nổi bật, tiêu đề và mô tả ngắn.
+ * Ô chức năng kính mờ có thể bấm gồm biểu tượng nổi bật, tiêu đề và mô tả ngắn,
+ * dùng `graphicsLayer` và `drawBehind` đọc tiến độ thuần GPU (không Recomposition) để phóng to và ngả bóng mượt.
  */
 @Composable
 private fun QuickActionGlassTile(
@@ -842,65 +942,130 @@ private fun QuickActionGlassTile(
     iconTint: Color,
     iconBg: Color,
     hazeState: HazeState,
+    isLaunching: Boolean,
+    isDimmed: Boolean,
+    launchProgressProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Lấy bảng màu và hiển thị ô chức năng kính mờ có thể nhấn
+    // Đọc màu theme và áp dụng biến đổi phóng to + bóng đổ mềm hoàn toàn ở pha Draw/Layer
     val colors = MaterialTheme.spendlyColors
-    GlassCard(
+
+    Box(
         modifier = modifier
-            .clip(CardMedium)
-            .clickable(role = Role.Button, onClick = onClick),
-        hazeState = hazeState,
-        shape = CardMedium,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 24.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Khung vuông bo góc chứa biểu tượng chức năng
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(iconBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = iconTint,
-                    modifier = Modifier.size(32.dp)
-                )
+            .zIndex(if (isLaunching) 12f else 0f)
+            .drawBehind {
+                // Vẽ quầng bóng đổ mềm phía dưới thẻ khi nút đang phóng to nổi lên
+                if (isLaunching) {
+                    val p = launchProgressProvider()
+                    if (p > 0.01f) {
+                        val corner = 20.dp.toPx()
+                        val spread = 6.dp.toPx() * p
+                        val offsetY = 12.dp.toPx() * p
+                        drawRoundRect(
+                            color = Color(0xFF140D26).copy(alpha = 0.22f * p),
+                            topLeft = Offset(-spread, offsetY - spread * 0.3f),
+                            size = Size(size.width + spread * 2f, size.height + spread * 1.4f),
+                            cornerRadius = CornerRadius(corner + spread, corner + spread)
+                        )
+                        drawRoundRect(
+                            color = iconTint.copy(alpha = 0.18f * p),
+                            topLeft = Offset(-spread * 0.5f, offsetY * 0.6f),
+                            size = Size(size.width + spread, size.height + spread * 0.8f),
+                            cornerRadius = CornerRadius(corner, corner)
+                        )
+                    }
+                }
             }
-            // Tiêu đề chính và mô tả ngắn căn giữa phía dưới biểu tượng
+            .graphicsLayer {
+                val p = launchProgressProvider()
+                when {
+                    isLaunching -> {
+                        val s = 1f + p * 0.10f
+                        scaleX = s
+                        scaleY = s
+                        translationY = -p * 8.dp.toPx()
+                        alpha = 1f
+                    }
+                    isDimmed -> {
+                        val s = 1f - p * 0.04f
+                        scaleX = s
+                        scaleY = s
+                        translationY = 0f
+                        alpha = 1f - p * 0.45f
+                    }
+                    else -> {
+                        scaleX = 1f
+                        scaleY = 1f
+                        translationY = 0f
+                        alpha = 1f
+                    }
+                }
+            }
+    ) {
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(CardMedium)
+                .clickable(role = Role.Button, onClick = onClick),
+            hazeState = hazeState,
+            shape = CardMedium,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 24.dp)
+        ) {
             Column(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = colors.textPrimary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 12.sp
-                    ),
-                    color = colors.textMuted,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // Khung vuông bo góc chứa biểu tượng chức năng phóng to nhẹ thuần GPU khi nhấn mở
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .graphicsLayer {
+                            if (isLaunching) {
+                                val s = 1f + launchProgressProvider() * 0.10f
+                                scaleX = s
+                                scaleY = s
+                            }
+                        }
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(iconBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = iconTint,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+                // Tiêu đề chính và mô tả ngắn căn giữa phía dưới biểu tượng
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 12.sp
+                        ),
+                        color = colors.textMuted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

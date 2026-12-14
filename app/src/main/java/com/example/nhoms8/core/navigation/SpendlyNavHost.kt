@@ -2,9 +2,16 @@ package com.example.nhoms8.core.navigation
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -22,12 +29,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -366,11 +382,38 @@ fun SpendlyNavHost(
                 .fillMaxSize()
                 .hazeSource(state = bottomBarHazeState)
         ) {
+            val emphasizedDecelerate = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
             NavHost(
                 navController = navController,
                 startDestination = startDestination,
-                enterTransition = { fadeIn(animationSpec = tween(260)) },
-                exitTransition = { fadeOut(animationSpec = tween(220)) },
+                enterTransition = {
+                    fadeIn(animationSpec = tween(220, easing = emphasizedDecelerate)) +
+                        scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = tween(260, easing = emphasizedDecelerate)
+                        )
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(360, easing = LinearOutSlowInEasing)) +
+                        scaleOut(
+                            targetScale = 0.96f,
+                            animationSpec = tween(380, easing = emphasizedDecelerate)
+                        )
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(320, easing = emphasizedDecelerate)) +
+                        scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = tween(360, easing = emphasizedDecelerate)
+                        )
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(200, easing = LinearOutSlowInEasing)) +
+                        scaleOut(
+                            targetScale = 0.96f,
+                            animationSpec = tween(220, easing = emphasizedDecelerate)
+                        )
+                },
                 modifier = Modifier.fillMaxSize()
             ) {
                 // ==================== ONBOARDING & AUTH ====================
@@ -1052,7 +1095,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.GROUP_DETAIL,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType },
@@ -1118,7 +1161,7 @@ fun SpendlyNavHost(
 
                 // ==================== MOCKBANK LINKING, FUND QR & DISBURSEMENT ====================
 
-                composable(SpendlyRoutes.LINK_BANK) {
+                pageFlipComposable(SpendlyRoutes.LINK_BANK) {
                     LinkBankAccountScreen(
                         currentUser = currentUser,
                         mockBankRepository = SpendlyServiceLocator.mockBankRepository,
@@ -1142,7 +1185,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.FUND_QR,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType }
@@ -1172,7 +1215,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.FUND_DISBURSEMENT,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType }
@@ -1244,7 +1287,7 @@ fun SpendlyNavHost(
 
                 // ==================== SETTLEMENT V2 & BUDGETS 4-LEVEL ====================
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.SETTLEMENT_V2,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType }
@@ -1262,7 +1305,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.BUDGETS,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType }
@@ -1281,7 +1324,7 @@ fun SpendlyNavHost(
 
                 // ==================== TRANSACTIONS & SPLIT BILL V2 ====================
 
-                composable(SpendlyRoutes.ADD_EDIT_EXPENSE) {
+                pageFlipComposable(SpendlyRoutes.ADD_EDIT_EXPENSE) {
                     AddEditExpenseScreen(
                         viewModel = transactionViewModel,
                         onContinueToSplit = {
@@ -1382,7 +1425,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(SpendlyRoutes.SPLIT_BILL_V2) {
+                pageFlipComposable(SpendlyRoutes.SPLIT_BILL_V2) {
                     SplitBillV2Screen(
                         viewModel = transactionViewModel,
                         onBackClicked = {
@@ -1399,7 +1442,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.ADD_INCOME,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType }
@@ -1424,7 +1467,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(
+                pageFlipComposable(
                     route = SpendlyRoutes.EXPENSE_DETAIL,
                     arguments = listOf(
                         navArgument(SpendlyRoutes.ARG_GROUP_ID) { type = NavType.StringType },
@@ -1452,7 +1495,7 @@ fun SpendlyNavHost(
 
                 // ==================== FINSPROUT AI CHATBOT ====================
 
-                composable(SpendlyRoutes.CHATBOT) {
+                pageFlipComposable(SpendlyRoutes.CHATBOT) {
                     val resolvedActiveGroupName = activeGroupDetail.group?.name
                         ?: spendTogetherUiState.activeGroupName
                     ChatbotScreen(
@@ -1482,7 +1525,7 @@ fun SpendlyNavHost(
 
                 // ==================== LEGACY & FULL-VIEW ROUTES ====================
 
-                composable(SpendlyRoutes.HISTORY) {
+                pageFlipComposable(SpendlyRoutes.HISTORY) {
                     val hasLiveGroup = !activeGroupId.isNullOrBlank() && activeGroupDetail.group != null
                     val currentMonthYear = "${currentMonthLabel()}/${currentYear()}"
                     val availableMembers = if (hasLiveGroup) {
@@ -1585,7 +1628,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(SpendlyRoutes.REPORTS) {
+                pageFlipComposable(SpendlyRoutes.REPORTS) {
                     val hasLiveGroup = !activeGroupId.isNullOrBlank() && activeGroupDetail.group != null
                     val currentMonthYear = "${currentMonthLabel()}/${currentYear()}"
                     val reportGroupName = if (hasLiveGroup) {
@@ -1675,7 +1718,7 @@ fun SpendlyNavHost(
                     )
                 }
 
-                composable(SpendlyRoutes.SETTLEMENT) {
+                pageFlipComposable(SpendlyRoutes.SETTLEMENT) {
                     val hasLiveGroup = !activeGroupId.isNullOrBlank() && activeGroupDetail.group != null
                     val settlementGroupName = if (hasLiveGroup) {
                         activeGroupDetail.group?.name.orEmpty()
@@ -2218,4 +2261,102 @@ private fun isSameDay(millis: Long, offsetDaysFromToday: Int): Boolean {
     val reference = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offsetDaysFromToday) }
     return target.get(Calendar.YEAR) == reference.get(Calendar.YEAR) &&
         target.get(Calendar.DAY_OF_YEAR) == reference.get(Calendar.DAY_OF_YEAR)
+}
+
+/**
+ * Khai báo điểm đến Navigation với hiệu ứng lật trang 3D thuần GPU quanh gáy trái (mở vào và lật trả lại khi Back).
+ */
+private fun NavGraphBuilder.pageFlipComposable(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
+) {
+    composable(
+        route = route,
+        arguments = arguments,
+        enterTransition = { fadeIn(animationSpec = tween(durationMillis = 80)) },
+        exitTransition = { fadeOut(animationSpec = tween(durationMillis = 360)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 80)) },
+        popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 420)) }
+    ) { backStackEntry ->
+        PageFlipSurface {
+            content(backStackEntry)
+        }
+    }
+}
+
+/**
+ * Bọc nội dung màn hình với hiệu ứng lật trang 3D (xoay trục Y quanh gáy trái, phối cảnh 3D,
+ * đổ bóng gáy sách và viền sáng mép giấy) đọc hoàn toàn trong pha Draw/Layer để không gây Recomposition.
+ */
+@Composable
+private fun AnimatedContentScope.PageFlipSurface(
+    content: @Composable () -> Unit
+) {
+    val pageFlipEasing = remember { CubicBezierEasing(0.20f, 0.90f, 0.30f, 1.0f) }
+
+    // Tiến độ lật trang: 1f = gập mở sang phải (84°), 0f = nằm phẳng trên màn hình
+    val flipProgressState = transition.animateFloat(
+        transitionSpec = { tween(durationMillis = 420, easing = pageFlipEasing) },
+        label = "spendly_3d_page_flip"
+    ) { state ->
+        when (state) {
+            EnterExitState.PreEnter -> 1f
+            EnterExitState.Visible -> 0f
+            EnterExitState.PostExit -> 1f
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val p = flipProgressState.value
+                // Phối cảnh 3D chuẩn sách mở xoay quanh cạnh gáy trái (0f, 0.5f)
+                cameraDistance = 16f * density
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                rotationY = p * 84f
+                translationX = p * size.width * 0.08f
+                val s = 1f - p * 0.04f
+                scaleX = s
+                scaleY = s
+                alpha = (1f - ((p - 0.78f).coerceAtLeast(0f) / 0.22f)).coerceIn(0f, 1f)
+            }
+            .drawWithContent {
+                drawContent()
+                val p = flipProgressState.value
+                if (p > 0.01f) {
+                    // Đổ bóng gáy sách phía bên trái khi trang đang nghiêng lật vào
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF140D26).copy(alpha = 0.32f * p),
+                                Color(0xFF140D26).copy(alpha = 0.09f * p),
+                                Color.Transparent
+                            ),
+                            startX = 0f,
+                            endX = size.width * 0.36f
+                        )
+                    )
+                    // Ánh sáng phản chiếu nhẹ dọc mép trang đang lật tạo cảm giác độ dày giấy
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.16f * p)
+                            ),
+                            startX = size.width * 0.84f,
+                            endX = size.width
+                        )
+                    )
+                    drawRect(
+                        color = Color.White.copy(alpha = 0.45f * p),
+                        topLeft = Offset(size.width - 1.5.dp.toPx(), 0f),
+                        size = Size(1.5.dp.toPx(), size.height)
+                    )
+                }
+            }
+    ) {
+        content()
+    }
 }

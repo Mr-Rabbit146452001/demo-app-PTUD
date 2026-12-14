@@ -59,6 +59,7 @@ import com.example.nhoms8.ui.theme.spendlyColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
 
+// ==================== KHỐI 1: CONTAINER KẾT NỐI GROUPVIEWMODEL ====================
 /**
  * Màn hình Danh sách các quỹ nhóm (Multi-Group Management).
  */
@@ -90,6 +91,7 @@ fun GroupListScreen(
     )
 }
 
+// ==================== KHỐI 2: GIAO DIỆN DANH SÁCH ĐA QUỸ (TÌM KIẾM, CHUYỂN QUỸ, YÊU CẦU CHỜ DUYỆT) ====================
 /**
  * Giao diện thuần trạng thái cho màn hình Danh sách quỹ nhóm.
  */
@@ -344,6 +346,7 @@ fun GroupListContent(
     }
 }
 
+// ==================== KHỐI 3: CÁC THẺ HIỂN THỊ & HUY HIỆU TRẠNG THÁI ĐA QUỸ ====================
 @Composable
 private fun GroupSearchPill(
     query: String,

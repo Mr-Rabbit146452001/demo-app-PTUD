@@ -86,7 +86,8 @@ fun EditMemberScreen(
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
-    // Các trạng thái biểu mẫu chỉnh sửa thành viên, tự đồng bộ lại khi dữ liệu ban đầu thay đổi
+    // ==================== KHỐI STATE THÀNH VIÊN NHÓM ====================
+    // Tách biệt khỏi EditProfileScreen: chỉ sửa tên, SĐT, vai trò và quyền chi tiêu của một thành viên trong quỹ.
     var memberName by remember(initialMemberName) { mutableStateOf(initialMemberName) }
     var phoneNumber by remember(initialPhoneNumber) { mutableStateOf(initialPhoneNumber) }
     var isLeader by remember(initialIsLeader) { mutableStateOf(initialIsLeader) }
@@ -132,7 +133,7 @@ fun EditMemberScreen(
         ) {
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 1. TOP BAR
+            // ==================== KHỐI 1: TOP BAR QUAY LẠI & TIÊU ĐỀ ====================
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -175,7 +176,7 @@ fun EditMemberScreen(
                 }
             }
 
-            // 2. AVATAR HEADER
+            // ==================== KHỐI 2: AVATAR CHỮ VIẾT TẮT THEO TÊN ĐANG NHẬP ====================
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -237,7 +238,7 @@ fun EditMemberScreen(
                 )
             }
 
-            // 3. PERSONAL INFO GLASS CARD
+            // ==================== KHỐI 3: FORM THÔNG TIN THÀNH VIÊN & CHỌN VAI TRÒ ====================
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 hazeState = hazeState,
@@ -316,7 +317,7 @@ fun EditMemberScreen(
                 }
             }
 
-            // 4. PERMISSIONS GLASS CARD
+            // ==================== KHỐI 4: BẬT / TẮT QUYỀN THÊM KHOẢN CHI ====================
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -380,7 +381,7 @@ fun EditMemberScreen(
                 }
             }
 
-            // 5. ACTION BUTTONS
+            // ==================== KHỐI 5: NÚT LƯU THAY ĐỔI & XÓA THÀNH VIÊN KHỎI NHÓM ====================
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Nút chính xác nhận lưu toàn bộ thông tin và phân quyền đã chỉnh sửa
                 SpendlyButton(

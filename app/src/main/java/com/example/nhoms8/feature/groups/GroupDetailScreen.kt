@@ -142,6 +142,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
+// ==================== KHỐI 1: ENUM 6 TAB & HÀM TẠO ẢNH MÃ QR BẰNG ZXING ====================
 /**
  * 6 tab chức năng bên trong màn hình Chi tiết quỹ nhóm.
  */
@@ -217,6 +218,7 @@ fun generateQrCodeBitmap(
     }
 }
 
+// ==================== KHỐI 2: CONTAINER KẾT NỐI STATEFLOW CHI TIẾT QUỸ ====================
 /**
  * Màn hình Chi tiết quỹ nhóm với Hero Card, mã QR mời thành viên và 6 tab tương tác.
  */
@@ -294,6 +296,7 @@ fun GroupDetailScreen(
     )
 }
 
+// ==================== KHỐI 3: KHUNG GIAO DIỆN CHÍNH (TOPBAR, HEROCARD & THANH CHUYỂN 6 TAB) ====================
 /**
  * Giao diện thuần trạng thái cho màn hình Chi tiết quỹ nhóm 6 tab.
  */
@@ -885,6 +888,7 @@ private fun GroupDetailTabRow(
     }
 }
 
+// ==================== KHỐI 4: TAB TỔNG QUAN QUỸ (CẢNH BÁO DUYỆT CHỜ, SỐ DƯ & NHẬT KÝ HOẠT ĐỘNG) ====================
 @Composable
 private fun OverviewTabContent(
     group: SpendlyGroup,
@@ -1367,6 +1371,7 @@ private fun ActivityTimelineRow(activity: GroupActivity) {
     }
 }
 
+// ==================== KHỐI 5: TAB THÀNH VIÊN (DUYỆT XIN GIA NHẬP, THÊM THỦ CÔNG & PHÂN QUYỀN RBAC) ====================
 @Composable
 private fun MembersTabContent(
     group: SpendlyGroup,
@@ -2185,6 +2190,7 @@ private fun StatisticsTabContent(
     }
 }
 
+// ==================== KHỐI 6: TAB CÀI ĐẶT QUỸ (SỬA TÊN/HẠN MỨC, MÃ MỜI QR & RỜI NHÓM) ====================
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsTabContent(
@@ -2422,6 +2428,7 @@ private fun SettingsTabContent(
     }
 }
 
+// ==================== KHỐI 7: HỘP THOẠI MÃ QR MỜI, THÊM THÀNH VIÊN & CẬP NHẬT VAI TRÒ ====================
 @Composable
 private fun GroupInviteQrDialog(
     group: SpendlyGroup,

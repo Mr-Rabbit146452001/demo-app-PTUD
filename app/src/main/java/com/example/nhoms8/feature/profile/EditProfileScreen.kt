@@ -115,6 +115,8 @@ fun EditProfileScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
+    // ==================== KHỐI STATE & CỜ KIỂM TRA THAY ĐỔI (hasChanges) ====================
+    // Tách biệt hoàn toàn khỏi EditMemberScreen: chỉ sửa thông tin cá nhân của chính tài khoản chủ (users/{uid}).
     val initialName = user.fullName.trim()
     val initialPhone = user.phone.trim()
     val initialAvatar = user.avatarUrl.trim()
@@ -125,6 +127,8 @@ fun EditProfileScreen(
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
     var isProcessingAvatar by remember { mutableStateOf(false) }
 
+    // ==================== KHỐI PHOTO PICKER (CHỌN & NÉN ẢNH ĐẠI DIỆN Ở NỀN IO) ====================
+    // Dùng ActivityResultContracts.PickVisualMedia (Android Photo Picker): không cần xin quyền READ_EXTERNAL_STORAGE.
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { selectedUri: Uri? ->
@@ -200,7 +204,7 @@ fun EditProfileScreen(
         ) {
             Spacer(modifier = Modifier.height(6.dp))
 
-            // 1. TOP BAR
+            // ==================== KHỐI 1: TOP BAR QUAY LẠI & TIÊU ĐỀ ====================
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -241,7 +245,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // 2. AVATAR HEADER
+            // ==================== KHỐI 2: ẢNH ĐẠI DIỆN CHỦ (AVATAR / CHỮ VIẾT TẮT & GỠ ẢNH) ====================
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -357,7 +361,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // 3. OWNER ACCOUNT DETAILS CARD
+            // ==================== KHỐI 3: FORM THÔNG TIN TÀI KHOẢN (KHÓA EMAIL CHỈ ĐỌC) ====================
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
                 hazeState = hazeState,
@@ -486,7 +490,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // 4. SECURITY / RESET PASSWORD CARD
+            // ==================== KHỐI 4: THẺ ĐẶT LẠI MẬT KHẨU QUA EMAIL ====================
             GlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -545,7 +549,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // 5. ERROR BANNER
+            // ==================== KHỐI 5: BANNER HIỂN THỊ LỖI VALIDATION / SERVER ====================
             if (!activeError.isNullOrBlank()) {
                 Row(
                     modifier = Modifier
@@ -571,7 +575,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // 6. SAVE BUTTON
+            // ==================== KHỐI 6: NÚT LƯU & ĐỒNG BỘ 3 NƠI (AUTH, FIRESTORE, CÁC NHÓM) ====================
             SpendlyButton(
                 text = "Lưu thông tin cá nhân",
                 onClick = {
@@ -595,6 +599,7 @@ fun EditProfileScreen(
     }
 }
 
+// ==================== KHỐI HÀM TIỆN ÍCH XỬ LÝ AVATAR (NÉN <= 720PX CHỐNG TRÀN RAM) ====================
 private fun computeProfileInitials(name: String): String {
     val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     return when {

@@ -78,6 +78,8 @@ fun ForgotPasswordScreen(
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
+    // ==================== KHỐI STATE NHẬN PREFILL TỪ MÀN ĐĂNG NHẬP ====================
+    // Khởi tạo sẵn email/SĐT từ LoginScreen (initialEmailOrPhone); gộp lỗi cục bộ và trạng thái từ Firebase.
     var emailOrPhone by rememberSaveable(initialEmailOrPhone) { mutableStateOf(initialEmailOrPhone) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -114,6 +116,7 @@ fun ForgotPasswordScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
+                // ==================== KHỐI 1: TOP BAR QUAY LẠI & NHÃN KHÔI PHỤC ====================
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -150,6 +153,7 @@ fun ForgotPasswordScreen(
                     }
                 }
 
+                // ==================== KHỐI 2: BIỂU TƯỢNG Ổ KHÓA & HƯỚNG DẪN KHÔI PHỤC ====================
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -189,6 +193,7 @@ fun ForgotPasswordScreen(
                     )
                 }
 
+                // ==================== KHỐI 3: FORM NHẬP EMAIL/SĐT, BANNER TRẠNG THÁI & NÚT GỬI ====================
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState
@@ -294,6 +299,7 @@ fun ForgotPasswordScreen(
                 }
             }
 
+            // ==================== KHỐI 4: NÚT QUAY LẠI MÀN ĐĂNG NHẬP ====================
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -313,6 +319,7 @@ fun ForgotPasswordScreen(
     }
 }
 
+// ==================== HÀM KIỂM TRA ĐỊNH DẠNG EMAIL HOẶC SỐ ĐIỆN THOẠI (>= 9 SỐ) ====================
 private fun validateEmailOrPhone(value: String): String? {
     if (value.isBlank()) {
         return "Vui lòng nhập email hoặc số điện thoại đã đăng ký"

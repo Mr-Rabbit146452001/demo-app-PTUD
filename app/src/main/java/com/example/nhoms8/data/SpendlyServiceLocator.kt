@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object SpendlyServiceLocator {
 
+    // ==================== KHỐI 1: KHỞI TẠO LƯỜI AN TOÀN ĐA LUỒNG (LAZY SYNCHRONIZED SINGLETONS) ====================
+    // Dùng LazyThreadSafetyMode.SYNCHRONIZED để đảm bảo mỗi kho dữ liệu chỉ được khởi tạo đúng 1 lần duy nhất
+    // dù có nhiều coroutine/thread gọi đồng thời khi ứng dụng mới khởi động.
     val authRepository: FirebaseAuthRepository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         FirebaseAuthRepository()
     }
@@ -32,6 +35,9 @@ object SpendlyServiceLocator {
         MockBankRepository()
     }
 
+    // ==================== KHỐI 2: CUNG CẤP REPOSITORY THEO INTERFACE (DEPENDENCY INVERSION) ====================
+    // Cùng một thực thể spendlyRepository được phơi bày qua 5 interface miền (Interface Segregation)
+    // để tách tầng UI/ViewModel khỏi chi tiết triển khai Firestore và dễ thay bằng In-Memory Repo khi Unit Test.
     val userRepository: UserRepository
         get() = spendlyRepository
 
@@ -47,6 +53,9 @@ object SpendlyServiceLocator {
     val budgetRepository: BudgetRepository
         get() = spendlyRepository
 
+    // ==================== KHỐI 3: TRẠNG THÁI QUỸ ĐANG CHỌN TOÀN ỨNG DỤNG (ACTIVE GROUP STATE) ====================
+    // Chia sẻ ID quỹ hiện hành qua MutableStateFlow để các màn hình (Danh sách quỹ, Chi tiết quỹ, Hồ sơ)
+    // luôn đồng bộ ngữ cảnh nhóm đang làm việc.
     val activeGroupId: MutableStateFlow<String?> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         MutableStateFlow(null)
     }

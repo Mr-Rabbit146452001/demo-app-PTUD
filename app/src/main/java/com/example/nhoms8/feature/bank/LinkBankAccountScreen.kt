@@ -107,6 +107,7 @@ fun LinkBankAccountScreen(
     val hazeState = rememberHazeState()
     val scope = rememberCoroutineScope()
 
+    // ==================== KHỐI STATE & CẤU HÌNH HIỂN THỊ 2 CHẾ ĐỘ (isLinkedMode) ====================
     var currentBaseUrl by remember { mutableStateOf(mockBankRepository.getBaseUrl()) }
     var showServerUrlDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -125,6 +126,7 @@ fun LinkBankAccountScreen(
     var transactions by remember { mutableStateOf<List<MockBankTransaction>>(emptyList()) }
     var feedbackMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
+    // ==================== KHỐI HÀM GỌI API MOCKBANK (TẢI SỐ DƯ, LỊCH SỬ & ĐĂNG NHẬP LIÊN KẾT) ====================
     fun loadLinkedData(accountNumber: String) {
         if (accountNumber.isBlank()) return
         scope.launch {
@@ -200,6 +202,7 @@ fun LinkBankAccountScreen(
         }
     }
 
+    // Xác định chế độ hiển thị: Đã liên kết (GradientCard + giao dịch) hoặc Chưa liên kết (Form nhập SĐT/PIN)
     val isLinkedMode = currentUser.bankAccountNumber.isNotBlank() && !showSwitchForm
 
     OrganicBackground(
@@ -216,6 +219,7 @@ fun LinkBankAccountScreen(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // ==================== KHỐI 1: TOP BAR & NÚT CẤU HÌNH URL NGROK HTTPS ====================
             BankTopBar(
                 title = "Liên kết MockBank",
                 subtitle = if (isLinkedMode) {
@@ -252,6 +256,7 @@ fun LinkBankAccountScreen(
             }
 
             if (isLinkedMode) {
+                // ==================== KHỐI 2A: GIAO DIỆN KHI ĐÃ LIÊN KẾT (SỐ DƯ TOKEN/VNĐ, FAUCET & LỊCH SỬ) ====================
                 val activeOwner = linkedAccount?.ownerName?.ifBlank { currentUser.bankOwnerName }
                     ?: currentUser.bankOwnerName.ifBlank { currentUser.fullName }
                 val tokenBalance = linkedAccount?.tokenBalance ?: 0.0
@@ -488,7 +493,7 @@ fun LinkBankAccountScreen(
                     }
                 }
             } else {
-                // Form dang nhap & lien ket tai khoan MockBank
+                // ==================== KHỐI 2B: FORM ĐĂNG NHẬP & LIÊN KẾT TÀI KHOẢN MOCKBANK (SĐT + PIN) ====================
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     hazeState = hazeState,
@@ -634,6 +639,7 @@ fun LinkBankAccountScreen(
         }
     }
 
+    // ==================== KHỐI 3: HỘP THOẠI XÁC NHẬN HỦY LIÊN KẾT & ĐỔI URL NGROK TRONG APP ====================
     if (showUnlinkConfirmDialog) {
         AlertDialog(
             onDismissRequest = { if (!isUnlinking) showUnlinkConfirmDialog = false },
@@ -797,6 +803,7 @@ private fun NgrokUrlConfigDialog(
     )
 }
 
+// ==================== KHỐI 4: CÁC COMPONENT DÙNG CHUNG CHO MODULE NGÂN HÀNG ====================
 @Composable
 private fun MockBankTransactionRow(
     tx: MockBankTransaction,

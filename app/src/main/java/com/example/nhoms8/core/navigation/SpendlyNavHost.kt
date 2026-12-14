@@ -835,18 +835,6 @@ fun SpendlyNavHost(
                         userAvatarUrl = currentUser.avatarUrl,
                         groupName = displayGroupName,
                         groupSubtitle = displayGroupSubtitle,
-                        onQrCodeClicked = {
-                            val invite = activeGroup?.inviteCode.orEmpty()
-                            if (invite.isNotBlank() && activeGroup != null) {
-                                Toast.makeText(
-                                    context,
-                                    "Mã mời quỹ ${activeGroup.name}: $invite",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            } else {
-                                Toast.makeText(context, "Mã QR nhận tiền quỹ", Toast.LENGTH_SHORT).show()
-                            }
-                        },
                         onEditProfileClicked = {
                             if (currentUser.uid.isBlank()) {
                                 Toast.makeText(

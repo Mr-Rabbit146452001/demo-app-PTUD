@@ -96,7 +96,6 @@ fun ProfileScreen(
     userAvatarUrl: String = "",
     groupName: String = "Quỹ Chi Tiêu Nhóm 08",
     groupSubtitle: String = "4 thành viên · Quỹ hoạt động",
-    onQrCodeClicked: () -> Unit = {},
     onEditProfileClicked: () -> Unit = {},
     onChangeGroupClicked: () -> Unit = {},
     onThemeClicked: () -> Unit = {},
@@ -134,7 +133,7 @@ fun ProfileScreen(
             ) {
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // 1. HEADER
+                // ==================== KHỐI 1: HEADER MÀN HÌNH CÁ NHÂN ====================
                 // Phần tiêu đề màn hình cá nhân và dòng mô tả phụ
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -158,7 +157,7 @@ fun ProfileScreen(
 
                 }
 
-                // 2. HERO USER PROFILE GRADIENT CARD
+                // ==================== KHỐI 2: THẺ HỒ SƠ CHỦ (GRADIENT CARD + COIL 3 AVATAR + NÚT SỬA) ====================
                 // Thẻ hồ sơ người dùng nền gradient gồm ảnh đại diện, tên, phụ đề và nút chỉnh sửa
                 GradientCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -247,7 +246,7 @@ fun ProfileScreen(
                     }
                 }
 
-                // 3. TÀI CHÍNH CÁ NHÂN (PERSONAL FINANCE SHORTCUTS)
+                // ==================== KHỐI 3: TÀI CHÍNH CÁ NHÂN (LỊCH SỬ, NGÂN SÁCH, CÔNG NỢ, MOCKBANK) ====================
                 // Thẻ kính mờ chứa các lối tắt quản lý lịch sử, ngân sách, công nợ và ngân hàng liên kết
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,7 +301,7 @@ fun ProfileScreen(
                     )
                 }
 
-                // 4. NHÓM ĐANG HOẠT ĐỘNG
+                // ==================== KHỐI 4: QUỸ NHÓM ĐANG HOẠT ĐỘNG & NÚT ĐỔI NHÓM ====================
                 // Thẻ hiển thị nhóm chi tiêu hiện tại kèm nút chuyển đổi nhóm
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -377,7 +376,7 @@ fun ProfileScreen(
                     }
                 }
 
-                // 5. TÙY CHỈNH
+                // ==================== KHỐI 5: TÙY CHỈNH (THÔNG BÁO, GIAO DIỆN SÁNG/TỐI, TIỀN TỆ) ====================
                 // Thẻ thiết lập thông báo giao dịch, giao diện sáng/tối và đơn vị tiền tệ
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -464,7 +463,7 @@ fun ProfileScreen(
                     )
                 }
 
-                // 6. BẢO MẬT & HỖ TRỢ
+                // ==================== KHỐI 6: BẢO MẬT, TRỢ GIÚP & ĐĂNG XUẤT ====================
                 // Thẻ tùy chọn bảo mật tài khoản, trung tâm trợ giúp và nút đăng xuất
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -528,6 +527,7 @@ fun ProfileScreen(
     }
 }
 
+// ==================== CÁC COMPONENT DÙNG CHUNG TRONG PROFILE (CAPTION, ROW, BOTTOM BAR) ====================
 /**
  * Hiển thị tiêu đề phân mục dạng chữ nhỏ in đậm màu tím Lavender trong các thẻ cài đặt.
  */

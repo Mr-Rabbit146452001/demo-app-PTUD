@@ -23,6 +23,7 @@ import java.util.Locale
  */
 object QrImageExporter {
 
+    // ==================== KHỐI 1: TẠO ẢNH BITMAP QR TỪ CHUỖI MÃ MỜI (ZXING QRCodeWriter) ====================
     fun createQrAndroidBitmap(
         content: String,
         sizePx: Int = 768,
@@ -59,6 +60,7 @@ object QrImageExporter {
         }
     }
 
+    // ==================== KHỐI 2: LƯU ẢNH QR VÀO THƯ VIỆN (MEDIASTORE API 29+ / FILE API CŨ) ====================
     /**
      * Lưu ảnh QR mời nhóm vào thư viện ảnh thiết bị (API 29+ qua MediaStore; API 24–28 qua app Pictures).
      */
@@ -129,6 +131,7 @@ object QrImageExporter {
         }
     }
 
+    // ==================== KHỐI 3: XUẤT ẢNH CACHE & CẤP URI CHIA SẺ AN TOÀN QUA FILEPROVIDER ====================
     /**
      * Xuất ảnh PNG tạm trong cache và trả về content URI an toàn để chia sẻ qua Intent.ACTION_SEND.
      */

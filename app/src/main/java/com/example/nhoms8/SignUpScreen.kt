@@ -89,7 +89,8 @@ fun SignUpScreen(
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
-    // Lưu trạng thái nhập liệu, ẩn/hiện mật khẩu, đồng ý điều khoản và lỗi cục bộ qua lần xoay màn hình
+    // ==================== KHỐI STATE & ĐÁNH GIÁ ĐỘ MẠNH MẬT KHẨU ====================
+    // Lưu các trường form bằng rememberSaveable; phân tách lỗi cục bộ (localError) với lỗi server (errorMessage).
     var fullName by rememberSaveable { mutableStateOf("") }
     var emailOrPhone by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -99,10 +100,10 @@ fun SignUpScreen(
     var agreeToTerms by rememberSaveable { mutableStateOf(true) }
     var localError by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Ưu tiên hiển thị lỗi từ bên ngoài truyền vào trước lỗi kiểm tra cục bộ
+    // Ưu tiên hiển thị lỗi từ Firebase trước; nếu chưa có thì hiển thị lỗi kiểm tra tại client
     val activeError = errorMessage ?: localError
 
-    // Đánh giá mức độ mạnh của mật khẩu dựa trên độ dài để gắn nhãn màu trực quan
+    // Đánh giá độ mạnh mật khẩu theo thời gian thực dựa trên độ dài (<6 Yếu, 6-7 Vừa, >=8 Mạnh)
     val passwordStrengthLabel = when {
         password.isEmpty() -> null
         password.length >= 8 -> "Mạnh" to colors.mintDeep
@@ -138,7 +139,7 @@ fun SignUpScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // 1. TOP BAR
+            // ==================== KHỐI 1: THANH ĐIỀU HƯỚNG TRÊN (QUAY LẠI & HUY HIỆU SPENDLY) ====================
             // Thanh trên cùng gồm nút quay lại dạng kính mờ và huy hiệu logo Spendly
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -186,22 +187,18 @@ fun SignUpScreen(
                 }
             }
 
-            // 2. TITLE & SUBTITLE
-            // Tiêu đề chính và dòng giới thiệu ngắn về màn hình tạo tài khoản
+            // ==================== KHỐI 2: TIÊU ĐỀ TẠO TÀI KHOẢN MỚI ====================
+            // Tiêu đề chính màn hình tạo tài khoản
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Tạo tài khoản mới",
                     style = MaterialTheme.typography.headlineLarge,
                     color = colors.textPrimary
                 )
-                Text(
-                    text = "Bắt đầu quản lý chi tiêu cá nhân và quỹ chung minh bạch cùng Spendly.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.textMuted
-                )
+
             }
 
-            // 3. AVATAR PICKER GLASS CARD
+            // ==================== KHỐI 3: THẺ CHỌN ẢNH ĐẠI DIỆN BAN ĐẦU ====================
             // Thẻ chọn ảnh đại diện gồm khung xem trước và nút mở camera/thư viện
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -268,7 +265,7 @@ fun SignUpScreen(
                 }
             }
 
-            // 4. REGISTRATION FORM GLASS CARD
+            // ==================== KHỐI 4: FORM ĐĂNG KÝ & KIỂM TRA HỢP LỆ TẠI CLIENT ====================
             // Thẻ biểu mẫu nhập thông tin đăng ký, kiểm tra hợp lệ và gửi yêu cầu tạo tài khoản
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -484,7 +481,7 @@ fun SignUpScreen(
                         }
                     }
 
-                    // Nút gửi đăng ký: kiểm tra mật khẩu khớp và điều khoản trước khi gọi callback
+                    // --- Nút Tạo tài khoản: kiểm tra khớp mật khẩu & tick điều khoản trước khi gọi onSignUpSubmit ---
                     SpendlyButton(
                         text = if (isLoading) "Đang tạo tài khoản Firebase..." else "Tạo tài khoản",
                         onClick = {
@@ -512,7 +509,7 @@ fun SignUpScreen(
                 }
             }
 
-            // 5. FOOTER
+            // ==================== KHỐI 5: CHÂN TRANG (CHUYỂN VỀ ĐĂNG NHẬP) ====================
             // Chân trang chuyển về màn hình đăng nhập nếu người dùng đã có tài khoản
             Row(
                 modifier = Modifier

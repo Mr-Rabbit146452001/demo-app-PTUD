@@ -64,6 +64,7 @@ import com.example.nhoms8.ui.theme.SpendlyTheme
 import com.example.nhoms8.ui.theme.spendlyColors
 import dev.chrisbanes.haze.rememberHazeState
 
+// ==================== KHỐI 1: CONTAINER GIA NHẬP QUỸ (NHẬN MÃ TỪ QR & GỬI YÊU CẦU PENDING) ====================
 /**
  * Màn hình Tham gia quỹ nhóm bằng mã mời 6 ký tự.
  */
@@ -115,6 +116,7 @@ fun JoinGroupScreen(
     )
 }
 
+// ==================== KHỐI 2: FORM NHẬP MÃ 6 KÝ TỰ, MỞ CAMERA QR & THEO DÕI TRẠNG THÁI CHỜ DUYỆT ====================
 /**
  * Giao diện thuần trạng thái cho màn hình Gửi yêu cầu tham gia quỹ nhóm.
  */
@@ -145,6 +147,7 @@ fun JoinGroupContent(
     var lastAppliedQrNonce by rememberSaveable { mutableStateOf(0L) }
     var showQrPrefillNotice by rememberSaveable { mutableStateOf(false) }
 
+    // Tự động điền mã mời khi quay về từ QrScannerScreen (dựa vào scannedCodeNonce tránh ghi đè lại khi đã sửa tay)
     LaunchedEffect(initialInviteCode, scannedCodeNonce) {
         if (scannedCodeNonce > 0L && scannedCodeNonce != lastAppliedQrNonce) {
             val normalized = initialInviteCode.uppercase().filter { it.isLetterOrDigit() }.take(6)

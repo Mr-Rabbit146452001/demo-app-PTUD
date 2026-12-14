@@ -2,6 +2,9 @@ package com.example.nhoms8.data.bank
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -61,6 +64,62 @@ data class MockBankDisbursementResult(
     val transferCount: Int,
     val transfers: List<DisburseTransferItem> = emptyList()
 )
+
+data class MomoPaymentSession(
+    val orderId: String,
+    val requestId: String,
+    val amountVnd: Long,
+    val fundAccount: String,
+    val orderInfo: String,
+    val payUrl: String,
+    val deeplink: String,
+    val qrCodeUrl: String,
+    val shortLink: String,
+    val resultCode: Int,
+    val message: String
+)
+
+data class MomoOrderStatus(
+    val paid: Boolean,
+    val status: String,
+    val orderId: String,
+    val transId: String = "",
+    val amountVnd: Long = 0L,
+    val fundAccount: String = "",
+    val payType: String = "",
+    val resultCode: Int? = null,
+    val message: String = "",
+    val creditedToFund: Boolean = false
+)
+
+data class MomoReturnEvent(
+    val orderId: String,
+    val resultCode: Int? = null,
+    val transId: String = "",
+    val timestamp: Long = System.currentTimeMillis()
+)
+
+/**
+ * Kênh sự kiện điều hướng ngược từ MoMo Sandbox (`spendly://momo-return`) về màn hình Nạp Quỹ.
+ */
+object MomoReturnBus {
+    private val _events = MutableStateFlow<MomoReturnEvent?>(null)
+    val events: StateFlow<MomoReturnEvent?> = _events.asStateFlow()
+
+    fun emit(orderId: String, resultCode: Int?, transId: String = "") {
+        val cleanOrderId = orderId.trim()
+        if (cleanOrderId.isBlank()) return
+        _events.value = MomoReturnEvent(
+            orderId = cleanOrderId,
+            resultCode = resultCode,
+            transId = transId.trim()
+        )
+    }
+
+    fun consume() {
+        _events.value = null
+    }
+}
 
 /**
  * Repository kết nối trực tiếp MockBank Server qua đường hầm Ngrok HTTPS.
@@ -248,6 +307,65 @@ class MockBankRepository(
         }
     }
 
+    suspend fun createMomoPayment(
+        amountVnd: Long,
+        orderInfo: String,
+        groupId: String = "",
+        groupName: String = "",
+        fundAccount: String = DEFAULT_FUND_ACCOUNT,
+        redirectUrl: String = MOMO_REDIRECT_URL
+    ): Result<MomoPaymentSession> {
+        if (amountVnd !in MOMO_MIN_AMOUNT_VND..MOMO_MAX_AMOUNT_VND) {
+            return Result.failure(
+                IllegalArgumentException("Số tiền nạp MoMo Sandbox phải từ 1.000 đ đến 50.000.000 đ")
+            )
+        }
+        val cleanOrderInfo = orderInfo.trim().ifBlank { "Nạp quỹ Spendly" }
+        val cleanFundAccount = fundAccount.trim().ifBlank { DEFAULT_FUND_ACCOUNT }
+        val cleanRedirect = redirectUrl.trim().ifBlank { MOMO_REDIRECT_URL }
+        val payload = """{"amount":$amountVnd,"orderInfo":${jsonString(cleanOrderInfo)},"groupId":${jsonString(groupId.trim())},"groupName":${jsonString(groupName.trim())},"fundAccount":${jsonString(cleanFundAccount)},"redirectUrl":${jsonString(cleanRedirect)}}"""
+
+        return executeRequest(
+            method = "POST",
+            path = "api/momo/create-payment",
+            jsonBody = payload
+        ).mapCatching { body ->
+            parseMomoCreateResponse(body)
+                ?: throw IllegalStateException(parseErrorMessage(body, "Không thể tạo phiên thanh toán MoMo Sandbox"))
+        }
+    }
+
+    suspend fun checkMomoOrderStatus(orderId: String): Result<MomoOrderStatus> {
+        val cleanOrderId = orderId.trim()
+        if (cleanOrderId.isBlank()) {
+            return Result.failure(IllegalArgumentException("Mã đơn MoMo không được để trống"))
+        }
+        val encoded = URLEncoder.encode(cleanOrderId, "UTF-8").replace("+", "%20")
+        return executeRequest(
+            method = "GET",
+            path = "api/momo/orders/$encoded"
+        ).mapCatching { body ->
+            parseMomoOrderStatusResponse(body)
+                ?: throw IllegalStateException(parseErrorMessage(body, "Không thể kiểm tra trạng thái đơn MoMo $cleanOrderId"))
+        }
+    }
+
+    suspend fun simulateMomoIpn(orderId: String): Result<MomoOrderStatus> {
+        val cleanOrderId = orderId.trim()
+        if (cleanOrderId.isBlank()) {
+            return Result.failure(IllegalArgumentException("Mã đơn MoMo không được để trống"))
+        }
+        val encoded = URLEncoder.encode(cleanOrderId, "UTF-8").replace("+", "%20")
+        return executeRequest(
+            method = "POST",
+            path = "api/momo/orders/$encoded/simulate-ipn",
+            jsonBody = "{}"
+        ).mapCatching { body ->
+            parseMomoOrderStatusResponse(body)
+                ?: throw IllegalStateException(parseErrorMessage(body, "Không thể mô phỏng IPN cho đơn $cleanOrderId"))
+        }
+    }
+
     private suspend fun executeRequest(
         method: String,
         path: String,
@@ -308,8 +426,11 @@ class MockBankRepository(
         const val VND_PER_TOKEN = 10L
         const val DEFAULT_FUND_ACCOUNT = "ACC_STORE_MAIN"
         const val DEFAULT_FUND_PIN = "000000"
+        const val MOMO_REDIRECT_URL = "spendly://momo-return"
+        const val MOMO_MIN_AMOUNT_VND = 1_000L
+        const val MOMO_MAX_AMOUNT_VND = 50_000_000L
 
-        private const val FALLBACK_NGROK_BASE_URL = "https://reflex-swipe-placidly.ngrok-free.dev/"
+        private const val FALLBACK_NGROK_BASE_URL = "https://recede-scalded-turret.ngrok-free.dev/"
         private const val PREFS_NAME = "spendly_mock_bank_prefs"
         private const val KEY_BASE_URL = "mock_bank_base_url"
         private const val TIMEOUT_MILLIS = 15_000
@@ -445,6 +566,49 @@ class MockBankRepository(
             if (root.booleanOrNull("success") == false) return null
             return root.doubleOrNull("tokenBalance")
                 ?: root.objectOrNull("data")?.doubleOrNull("tokenBalance")
+        }
+
+        fun parseMomoCreateResponse(json: String): MomoPaymentSession? {
+            val root = parseJsonObjectOrNull(json) ?: return null
+            if (root.booleanOrNull("success") == false) return null
+            val data = root.objectOrNull("data") ?: return null
+            val orderId = data.stringOrEmpty("orderId")
+            if (orderId.isBlank()) return null
+            return MomoPaymentSession(
+                orderId = orderId,
+                requestId = data.stringOrEmpty("requestId").ifBlank { orderId },
+                amountVnd = data.longOrNull("amountVnd") ?: data.longOrNull("amount") ?: 0L,
+                fundAccount = data.stringOrEmpty("fundAccount").ifBlank { DEFAULT_FUND_ACCOUNT },
+                orderInfo = data.stringOrEmpty("orderInfo"),
+                payUrl = data.stringOrEmpty("payUrl"),
+                deeplink = data.stringOrEmpty("deeplink"),
+                qrCodeUrl = data.stringOrEmpty("qrCodeUrl"),
+                shortLink = data.stringOrEmpty("shortLink"),
+                resultCode = data.intOrNull("resultCode") ?: -1,
+                message = data.stringOrEmpty("message").ifBlank { root.stringOrEmpty("message") }
+            )
+        }
+
+        fun parseMomoOrderStatusResponse(json: String): MomoOrderStatus? {
+            val root = parseJsonObjectOrNull(json) ?: return null
+            if (root.booleanOrNull("success") == false) return null
+            val data = root.objectOrNull("data") ?: root
+            val orderId = data.stringOrEmpty("orderId").ifBlank { root.stringOrEmpty("orderId") }
+            if (orderId.isBlank()) return null
+            val status = root.stringOrEmpty("status").ifBlank { data.stringOrEmpty("status") }
+            val paid = root.booleanOrNull("paid") ?: status.equals("PAID", ignoreCase = true)
+            return MomoOrderStatus(
+                paid = paid,
+                status = status.ifBlank { if (paid) "PAID" else "PENDING" },
+                orderId = orderId,
+                transId = data.stringOrEmpty("transId"),
+                amountVnd = data.longOrNull("amountVnd") ?: data.longOrNull("amount") ?: 0L,
+                fundAccount = data.stringOrEmpty("fundAccount"),
+                payType = data.stringOrEmpty("payType"),
+                resultCode = data.intOrNull("resultCode"),
+                message = data.stringOrEmpty("message").ifBlank { root.stringOrEmpty("message") },
+                creditedToFund = data.booleanOrNull("creditedToFund") ?: false
+            )
         }
 
         fun parseErrorMessage(

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,10 +38,14 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.nhoms8.algorithm.FintechAlgorithm
 import com.example.nhoms8.core.designsystem.GlassCard
 import com.example.nhoms8.core.designsystem.GradientCard
@@ -77,6 +83,8 @@ import com.example.nhoms8.core.designsystem.SpendlyButton
 import com.example.nhoms8.core.designsystem.SpendlyButtonStyle
 import com.example.nhoms8.data.bank.MockBankAccount
 import com.example.nhoms8.data.bank.MockBankRepository
+import com.example.nhoms8.data.bank.MomoPaymentSession
+import com.example.nhoms8.data.bank.MomoReturnBus
 import com.example.nhoms8.domain.model.SpendlyGroup
 import com.example.nhoms8.feature.groups.qr.QrImageExporter
 import com.example.nhoms8.ui.theme.SpendlyShapeTokens
@@ -87,6 +95,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+
+private enum class FundReceiveChannel(val label: String) {
+    MOCK_BANK_QR("QR MockBank"),
+    MOMO_SANDBOX("MoMo Sandbox")
+}
+
+private val MomoPink = Color(0xFFA50064)
 
 @Composable
 fun FundQrReceiveScreen(
@@ -108,6 +123,7 @@ fun FundQrReceiveScreen(
     var fundBankAccount by remember { mutableStateOf<MockBankAccount?>(null) }
     var isLoadingAccount by remember { mutableStateOf(false) }
 
+    var activeChannel by rememberSaveable { mutableStateOf(FundReceiveChannel.MOCK_BANK_QR) }
     var amountDigits by rememberSaveable { mutableStateOf("200000") }
     var noteInput by rememberSaveable { mutableStateOf("Đóng quỹ nhóm") }
     var orderId by rememberSaveable { mutableStateOf("FUND_${System.currentTimeMillis()}") }
@@ -117,6 +133,20 @@ fun FundQrReceiveScreen(
     var isSharingQr by remember { mutableStateOf(false) }
     var confirmedTxId by rememberSaveable { mutableStateOf<String?>(null) }
     var feedbackMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    var momoSession by remember { mutableStateOf<MomoPaymentSession?>(null) }
+    var isCreatingMomo by remember { mutableStateOf(false) }
+    var isCheckingMomo by remember { mutableStateOf(false) }
+    var isSimulatingMomo by remember { mutableStateOf(false) }
+
+    val momoQrBitmap = remember(momoSession?.qrCodeUrl, momoSession?.payUrl) {
+        val qrContent = momoSession?.qrCodeUrl?.ifBlank { momoSession?.payUrl.orEmpty() }.orEmpty()
+        if (qrContent.isNotBlank()) {
+            QrImageExporter.createQrAndroidBitmap(content = qrContent, sizePx = 560)
+        } else {
+            null
+        }
+    }
 
     val amountVnd = amountDigits.toLongOrNull() ?: 0L
     val equivalentTokens = MockBankRepository.vndToTokens(amountVnd)
@@ -163,6 +193,72 @@ fun FundQrReceiveScreen(
         feedbackMessage = "Đã tạo mã QR nhận quỹ mới: $orderId" to true
     }
 
+    fun verifyAndConfirmMomoOrder(
+        targetOrderId: String,
+        useSimulation: Boolean
+    ) {
+        scope.launch {
+            if (useSimulation) {
+                isSimulatingMomo = true
+            } else {
+                isCheckingMomo = true
+            }
+            feedbackMessage = null
+
+            val result = if (useSimulation) {
+                mockBankRepository.simulateMomoIpn(targetOrderId)
+            } else {
+                mockBankRepository.checkMomoOrderStatus(targetOrderId)
+            }
+
+            result
+                .onSuccess { status ->
+                    if (status.paid) {
+                        val txId = status.transId.takeIf { it.isNotBlank() }?.let { "MOMO_$it" } ?: status.orderId
+                        val resolvedAmount = status.amountVnd.takeIf { it > 0L } ?: amountVnd
+                        val notePrefix = noteInput.trim().ifBlank { "Nạp quỹ nhóm" }
+                        onPaymentConfirmed(
+                            resolvedAmount,
+                            "MoMo Sandbox · $notePrefix",
+                            txId,
+                            {
+                                isCheckingMomo = false
+                                isSimulatingMomo = false
+                                confirmedTxId = txId
+                                feedbackMessage = "MoMo Sandbox đã xác nhận & cộng ${FintechAlgorithm.formatVnd(resolvedAmount)} vào quỹ nhóm!" to true
+                                refreshFundBalance()
+                            },
+                            { errMsg ->
+                                isCheckingMomo = false
+                                isSimulatingMomo = false
+                                feedbackMessage = errMsg to false
+                            }
+                        )
+                    } else {
+                        isCheckingMomo = false
+                        isSimulatingMomo = false
+                        val detail = status.message.ifBlank { "Đang chờ thanh toán" }
+                        feedbackMessage = "Đơn ${status.orderId} chưa hoàn tất (${status.status}: $detail). Hãy thanh toán trên MoMo rồi kiểm tra lại hoặc dùng nút Giả lập IPN." to false
+                    }
+                }
+                .onFailure { err ->
+                    isCheckingMomo = false
+                    isSimulatingMomo = false
+                    feedbackMessage = (err.message ?: "Không thể kiểm tra trạng thái đơn MoMo") to false
+                }
+        }
+    }
+
+    val momoReturnEvent by MomoReturnBus.events.collectAsStateWithLifecycle()
+    LaunchedEffect(momoReturnEvent) {
+        val event = momoReturnEvent ?: return@LaunchedEffect
+        MomoReturnBus.consume()
+        activeChannel = FundReceiveChannel.MOMO_SANDBOX
+        if (confirmedTxId == null) {
+            verifyAndConfirmMomoOrder(targetOrderId = event.orderId, useSimulation = false)
+        }
+    }
+
     OrganicBackground(
         modifier = modifier.fillMaxSize(),
         hazeState = hazeState
@@ -178,8 +274,8 @@ fun FundQrReceiveScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             BankTopBar(
-                title = "QR Nộp Quỹ Chung",
-                subtitle = storeName,
+                title = "Nạp Quỹ Chung",
+                subtitle = "$storeName · MockBank & MoMo Sandbox",
                 onBackClicked = onBackClicked
             )
 
@@ -259,6 +355,40 @@ fun FundQrReceiveScreen(
                 )
             }
 
+            // Chon kenh nap quy: QR MockBank hoac MoMo Sandbox
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(SpendlyShapeTokens.Pill)
+                    .background(colors.glassContainer.copy(alpha = if (colors.isDark) 0.55f else 0.78f))
+                    .border(1.dp, colors.divider, SpendlyShapeTokens.Pill)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                FundReceiveChannel.entries.forEach { channel ->
+                    val isSelected = activeChannel == channel
+                    val selectedBg = if (channel == FundReceiveChannel.MOMO_SANDBOX) MomoPink else colors.deepLavender
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(SpendlyShapeTokens.Pill)
+                            .background(if (isSelected) selectedBg else Color.Transparent)
+                            .clickable {
+                                activeChannel = channel
+                                feedbackMessage = null
+                            }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = channel.label,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = if (isSelected) Color.White else colors.textMuted
+                        )
+                    }
+                }
+            }
+
             // Form nhap so tien & ghi chu nop quy
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -278,6 +408,7 @@ fun FundQrReceiveScreen(
                         val digitsOnly = raw.filter { it.isDigit() }.take(12)
                         amountDigits = digitsOnly
                         confirmedTxId = null
+                        momoSession = null
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Số tiền nộp quỹ (VND)") },
@@ -328,6 +459,7 @@ fun FundQrReceiveScreen(
                                 .clickable {
                                     amountDigits = preset.toString()
                                     confirmedTxId = null
+                                    momoSession = null
                                 }
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
@@ -391,215 +523,424 @@ fun FundQrReceiveScreen(
                 BankStatusBanner(message = message, isSuccess = isSuccess)
             }
 
-            // Ma QR nhan tien
-            GlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                hazeState = hazeState,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Column(
+            if (activeChannel == FundReceiveChannel.MOCK_BANK_QR) {
+                // Ma QR nhan tien MockBank
+                GlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    hazeState = hazeState,
+                    contentPadding = PaddingValues(18.dp)
                 ) {
-                    Text(
-                        text = "Quét mã bằng ứng dụng MockBank",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary,
-                        textAlign = TextAlign.Center
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Quét mã bằng ứng dụng MockBank",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textPrimary,
+                            textAlign = TextAlign.Center
+                        )
 
-                    if (qrBitmap != null && amountVnd > 0L) {
-                        Box(
-                            modifier = Modifier
-                                .size(240.dp)
-                                .clip(SpendlyShapeTokens.CardMedium)
-                                .background(Color.White)
-                                .border(1.5.dp, colors.primaryLavender.copy(alpha = 0.35f), SpendlyShapeTokens.CardMedium)
-                                .padding(12.dp),
-                            contentAlignment = Alignment.Center
+                        if (qrBitmap != null && amountVnd > 0L) {
+                            Box(
+                                modifier = Modifier
+                                    .size(240.dp)
+                                    .clip(SpendlyShapeTokens.CardMedium)
+                                    .background(Color.White)
+                                    .border(1.5.dp, colors.primaryLavender.copy(alpha = 0.35f), SpendlyShapeTokens.CardMedium)
+                                    .padding(12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    bitmap = qrBitmap.asImageBitmap(),
+                                    contentDescription = "Mã QR nhận tiền quỹ $orderId",
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+
+                            Text(
+                                text = "Mã đơn: $orderId · ${FintechAlgorithm.formatVnd(amountVnd)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.deepLavender,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(220.dp)
+                                    .clip(SpendlyShapeTokens.CardMedium)
+                                    .background(colors.surface.copy(alpha = 0.55f))
+                                    .border(1.dp, colors.divider, SpendlyShapeTokens.CardMedium),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(16.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCode2,
+                                        contentDescription = null,
+                                        tint = colors.textMuted,
+                                        modifier = Modifier.size(48.dp)
+                                    )
+                                    Text(
+                                        text = "Nhập số tiền lớn hơn 0 đ để sinh mã QR",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textMuted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        // Hang nut: Tao ma moi / Luu anh QR / Chia se QR
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Image(
-                                bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = "Mã QR nhận tiền quỹ $orderId",
-                                modifier = Modifier.fillMaxSize()
+                            SpendlyButton(
+                                text = "Tạo mã mới",
+                                onClick = { generateNewQrCode() },
+                                modifier = Modifier.weight(1f),
+                                style = SpendlyButtonStyle.SECONDARY_GLASS,
+                                enabled = !isCheckingOrder,
+                                leadingIcon = Icons.Rounded.Refresh,
+                                hazeState = hazeState,
+                                height = 44.dp
+                            )
+                            SpendlyButton(
+                                text = "Lưu ảnh QR",
+                                onClick = {
+                                    if (qrJson.isBlank()) {
+                                        feedbackMessage = "Vui lòng nhập số tiền hợp lệ trước khi lưu QR" to false
+                                        return@SpendlyButton
+                                    }
+                                    scope.launch {
+                                        isSavingQr = true
+                                        saveFundQrToGallery(context, orderId, qrJson)
+                                            .onSuccess {
+                                                Toast.makeText(context, "Đã lưu ảnh QR vào Thư viện", Toast.LENGTH_SHORT).show()
+                                                feedbackMessage = "Đã lưu ảnh QR vào thư viện ảnh" to true
+                                            }
+                                            .onFailure { err ->
+                                                feedbackMessage = (err.message ?: "Không thể lưu ảnh QR") to false
+                                            }
+                                        isSavingQr = false
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                style = SpendlyButtonStyle.OUTLINED,
+                                enabled = qrBitmap != null && !isSavingQr && !isSharingQr,
+                                isLoading = isSavingQr,
+                                leadingIcon = Icons.Rounded.Download,
+                                height = 44.dp
+                            )
+                        }
+
+                        SpendlyButton(
+                            text = "Chia sẻ QR",
+                            onClick = {
+                                if (qrJson.isBlank()) {
+                                    feedbackMessage = "Vui lòng nhập số tiền hợp lệ trước khi chia sẻ QR" to false
+                                    return@SpendlyButton
+                                }
+                                scope.launch {
+                                    isSharingQr = true
+                                    createShareableFundQrUri(context, orderId, qrJson)
+                                        .onSuccess { uri ->
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "image/png"
+                                                putExtra(Intent.EXTRA_STREAM, uri)
+                                                putExtra(
+                                                    Intent.EXTRA_TEXT,
+                                                    "Quét QR để nộp ${FintechAlgorithm.formatVnd(amountVnd)} (${formatMockBankTokens(equivalentTokens)} Token) vào $storeName ($fundAccount) - Mã $orderId"
+                                                )
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            runCatching {
+                                                context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ ảnh QR nộp quỹ"))
+                                            }.onFailure { err ->
+                                                feedbackMessage = (err.message ?: "Không tìm thấy ứng dụng chia sẻ") to false
+                                            }
+                                        }
+                                        .onFailure { err ->
+                                            feedbackMessage = (err.message ?: "Không thể tạo ảnh QR chia sẻ") to false
+                                        }
+                                    isSharingQr = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            style = SpendlyButtonStyle.OUTLINED,
+                            enabled = qrBitmap != null && !isSavingQr && !isSharingQr,
+                            isLoading = isSharingQr,
+                            leadingIcon = Icons.Rounded.Share,
+                            height = 44.dp
+                        )
+
+                        if (confirmedTxId != null) {
+                            BankStatusBanner(
+                                message = "Đã xác nhận nhận tiền & cộng quỹ Spendly! Mã giao dịch: $confirmedTxId",
+                                isSuccess = true
+                            )
+                        }
+
+                        SpendlyButton(
+                            text = if (confirmedTxId != null) "Đã ghi nhận giao dịch" else "Kiểm tra đã nhận tiền",
+                            onClick = {
+                                if (amountVnd <= 0L) {
+                                    feedbackMessage = "Vui lòng nhập số tiền nộp quỹ lớn hơn 0 đ" to false
+                                    return@SpendlyButton
+                                }
+                                scope.launch {
+                                    isCheckingOrder = true
+                                    feedbackMessage = null
+                                    mockBankRepository.checkOrderStatus(orderId)
+                                        .onSuccess { status ->
+                                            if (status.paid) {
+                                                val txId = status.transaction?.transactionId?.ifBlank { orderId } ?: orderId
+                                                val resolvedAmount = status.transaction?.vndAmount?.takeIf { it > 0L } ?: amountVnd
+                                                onPaymentConfirmed(
+                                                    resolvedAmount,
+                                                    noteInput.trim(),
+                                                    txId,
+                                                    {
+                                                        isCheckingOrder = false
+                                                        confirmedTxId = txId
+                                                        feedbackMessage = "Đã ghi nhận nộp ${FintechAlgorithm.formatVnd(resolvedAmount)} vào quỹ nhóm!" to true
+                                                        refreshFundBalance()
+                                                    },
+                                                    { errMsg ->
+                                                        isCheckingOrder = false
+                                                        feedbackMessage = errMsg to false
+                                                    }
+                                                )
+                                            } else {
+                                                isCheckingOrder = false
+                                                feedbackMessage = "Chưa ghi nhận thanh toán cho mã $orderId. Vui lòng quét QR trên app MockBank rồi kiểm tra lại." to false
+                                            }
+                                        }
+                                        .onFailure { err ->
+                                            isCheckingOrder = false
+                                            feedbackMessage = (err.message ?: "Không thể kiểm tra trạng thái giao dịch") to false
+                                        }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isCheckingOrder && amountVnd > 0L && confirmedTxId == null,
+                            isLoading = isCheckingOrder,
+                            leadingIcon = Icons.Rounded.CheckCircle
+                        )
+                    }
+                }
+            } else {
+                // Kenh nap quy MoMo Payment Gateway v2 Sandbox
+                GlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    hazeState = hazeState,
+                    contentPadding = PaddingValues(18.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(SpendlyShapeTokens.Pill)
+                                    .background(MomoPink)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "MoMo",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    color = Color.White
+                                )
+                            }
+                            Text(
+                                text = "Nạp quỹ qua MoMo Sandbox v2",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
                             )
                         }
 
                         Text(
-                            text = "Mã đơn: $orderId · ${FintechAlgorithm.formatVnd(amountVnd)}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.deepLavender,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = "Tạo giao dịch MoMo Gateway v2 (ký HMAC-SHA256) qua Ngrok HTTPS. Khi thanh toán xong, IPN Webhook sẽ tự động cộng tiền vào quỹ $fundAccount.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                            textAlign = TextAlign.Center
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .size(220.dp)
-                                .clip(SpendlyShapeTokens.CardMedium)
-                                .background(colors.surface.copy(alpha = 0.55f))
-                                .border(1.dp, colors.divider, SpendlyShapeTokens.CardMedium),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(16.dp)
+
+                        val isValidMomoAmount = amountVnd in MockBankRepository.MOMO_MIN_AMOUNT_VND..MockBankRepository.MOMO_MAX_AMOUNT_VND
+                        if (!isValidMomoAmount) {
+                            BankStatusBanner(
+                                message = "Số tiền MoMo Sandbox phải từ 1.000 đ đến 50.000.000 đ",
+                                isSuccess = false
+                            )
+                        }
+
+                        val activeSession = momoSession
+                        if (activeSession == null) {
+                            Button(
+                                onClick = {
+                                    if (!isValidMomoAmount) return@Button
+                                    scope.launch {
+                                        isCreatingMomo = true
+                                        feedbackMessage = null
+                                        confirmedTxId = null
+                                        mockBankRepository.createMomoPayment(
+                                            amountVnd = amountVnd,
+                                            orderInfo = "${noteInput.trim().ifBlank { "Nạp quỹ" }} - $storeName",
+                                            groupId = group?.groupId.orEmpty(),
+                                            groupName = storeName,
+                                            fundAccount = fundAccount
+                                        ).onSuccess { session ->
+                                            momoSession = session
+                                            feedbackMessage = "Đã khởi tạo phiên MoMo Sandbox ${session.orderId}" to true
+                                        }.onFailure { err ->
+                                            feedbackMessage = (err.message ?: "Không thể tạo giao dịch MoMo Sandbox") to false
+                                        }
+                                        isCreatingMomo = false
+                                    }
+                                },
+                                enabled = isValidMomoAmount && !isCreatingMomo,
+                                shape = SpendlyShapeTokens.Pill,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MomoPink,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                            ) {
+                                if (isCreatingMomo) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text(
+                                    text = if (isCreatingMomo) "Đang tạo lệnh MoMo..." else "Tạo lệnh thanh toán MoMo Sandbox",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        } else {
+                            if (momoQrBitmap != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(210.dp)
+                                        .clip(SpendlyShapeTokens.CardMedium)
+                                        .background(Color.White)
+                                        .border(1.5.dp, MomoPink.copy(alpha = 0.45f), SpendlyShapeTokens.CardMedium)
+                                        .padding(12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        bitmap = momoQrBitmap.asImageBitmap(),
+                                        contentDescription = "Mã QR MoMo Sandbox ${activeSession.orderId}",
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = "Đơn: ${activeSession.orderId} · ${FintechAlgorithm.formatVnd(activeSession.amountVnd)}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MomoPink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            val checkoutTarget = activeSession.payUrl.ifBlank { activeSession.deeplink }
+                            Button(
+                                onClick = {
+                                    if (checkoutTarget.isBlank()) {
+                                        feedbackMessage = "Không có payUrl từ MoMo Sandbox" to false
+                                        return@Button
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(checkoutTarget)))
+                                    }.onFailure { err ->
+                                        feedbackMessage = (err.message ?: "Không thể mở cổng thanh toán MoMo") to false
+                                    }
+                                },
+                                enabled = checkoutTarget.isNotBlank() && !isCheckingMomo && !isSimulatingMomo,
+                                shape = SpendlyShapeTokens.Pill,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MomoPink,
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.QrCode2,
+                                    imageVector = Icons.Rounded.OpenInNew,
                                     contentDescription = null,
-                                    tint = colors.textMuted,
-                                    modifier = Modifier.size(48.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Nhập số tiền lớn hơn 0 đ để sinh mã QR",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textMuted,
-                                    textAlign = TextAlign.Center
+                                    text = "Mở cổng thanh toán / Ví MoMo",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
+
+                            if (confirmedTxId != null) {
+                                BankStatusBanner(
+                                    message = "Đã xác nhận nạp quỹ qua MoMo Sandbox! Mã GD: $confirmedTxId",
+                                    isSuccess = true
+                                )
+                            }
+
+                            SpendlyButton(
+                                text = if (confirmedTxId != null) "Đã ghi nhận giao dịch MoMo" else "Kiểm tra kết quả MoMo (Query / IPN)",
+                                onClick = {
+                                    verifyAndConfirmMomoOrder(targetOrderId = activeSession.orderId, useSimulation = false)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isCheckingMomo && !isSimulatingMomo && confirmedTxId == null,
+                                isLoading = isCheckingMomo,
+                                leadingIcon = Icons.Rounded.CheckCircle
+                            )
+
+                            SpendlyButton(
+                                text = "Giả lập IPN thành công (Test Sandbox)",
+                                onClick = {
+                                    verifyAndConfirmMomoOrder(targetOrderId = activeSession.orderId, useSimulation = true)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                style = SpendlyButtonStyle.OUTLINED,
+                                enabled = !isCheckingMomo && !isSimulatingMomo && confirmedTxId == null,
+                                isLoading = isSimulatingMomo,
+                                leadingIcon = Icons.Rounded.Science,
+                                height = 44.dp
+                            )
+
+                            SpendlyButton(
+                                text = "Tạo lệnh MoMo mới",
+                                onClick = {
+                                    momoSession = null
+                                    confirmedTxId = null
+                                    feedbackMessage = null
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                style = SpendlyButtonStyle.SECONDARY_GLASS,
+                                enabled = !isCheckingMomo && !isSimulatingMomo,
+                                leadingIcon = Icons.Rounded.Refresh,
+                                hazeState = hazeState,
+                                height = 44.dp
+                            )
                         }
                     }
-
-                    // Hang nut: Tao ma moi / Luu anh QR / Chia se QR
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        SpendlyButton(
-                            text = "Tạo mã mới",
-                            onClick = { generateNewQrCode() },
-                            modifier = Modifier.weight(1f),
-                            style = SpendlyButtonStyle.SECONDARY_GLASS,
-                            enabled = !isCheckingOrder,
-                            leadingIcon = Icons.Rounded.Refresh,
-                            hazeState = hazeState,
-                            height = 44.dp
-                        )
-                        SpendlyButton(
-                            text = "Lưu ảnh QR",
-                            onClick = {
-                                if (qrJson.isBlank()) {
-                                    feedbackMessage = "Vui lòng nhập số tiền hợp lệ trước khi lưu QR" to false
-                                    return@SpendlyButton
-                                }
-                                scope.launch {
-                                    isSavingQr = true
-                                    saveFundQrToGallery(context, orderId, qrJson)
-                                        .onSuccess {
-                                            Toast.makeText(context, "Đã lưu ảnh QR vào Thư viện", Toast.LENGTH_SHORT).show()
-                                            feedbackMessage = "Đã lưu ảnh QR vào thư viện ảnh" to true
-                                        }
-                                        .onFailure { err ->
-                                            feedbackMessage = (err.message ?: "Không thể lưu ảnh QR") to false
-                                        }
-                                    isSavingQr = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            style = SpendlyButtonStyle.OUTLINED,
-                            enabled = qrBitmap != null && !isSavingQr && !isSharingQr,
-                            isLoading = isSavingQr,
-                            leadingIcon = Icons.Rounded.Download,
-                            height = 44.dp
-                        )
-                    }
-
-                    SpendlyButton(
-                        text = "Chia sẻ QR",
-                        onClick = {
-                            if (qrJson.isBlank()) {
-                                feedbackMessage = "Vui lòng nhập số tiền hợp lệ trước khi chia sẻ QR" to false
-                                return@SpendlyButton
-                            }
-                            scope.launch {
-                                isSharingQr = true
-                                createShareableFundQrUri(context, orderId, qrJson)
-                                    .onSuccess { uri ->
-                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                            type = "image/png"
-                                            putExtra(Intent.EXTRA_STREAM, uri)
-                                            putExtra(
-                                                Intent.EXTRA_TEXT,
-                                                "Quét QR để nộp ${FintechAlgorithm.formatVnd(amountVnd)} (${formatMockBankTokens(equivalentTokens)} Token) vào $storeName ($fundAccount) - Mã $orderId"
-                                            )
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                        }
-                                        runCatching {
-                                            context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ ảnh QR nộp quỹ"))
-                                        }.onFailure { err ->
-                                            feedbackMessage = (err.message ?: "Không tìm thấy ứng dụng chia sẻ") to false
-                                        }
-                                    }
-                                    .onFailure { err ->
-                                        feedbackMessage = (err.message ?: "Không thể tạo ảnh QR chia sẻ") to false
-                                    }
-                                isSharingQr = false
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        style = SpendlyButtonStyle.OUTLINED,
-                        enabled = qrBitmap != null && !isSavingQr && !isSharingQr,
-                        isLoading = isSharingQr,
-                        leadingIcon = Icons.Rounded.Share,
-                        height = 44.dp
-                    )
-
-                    if (confirmedTxId != null) {
-                        BankStatusBanner(
-                            message = "Đã xác nhận nhận tiền & cộng quỹ Spendly! Mã giao dịch: $confirmedTxId",
-                            isSuccess = true
-                        )
-                    }
-
-                    SpendlyButton(
-                        text = if (confirmedTxId != null) "Đã ghi nhận giao dịch" else "Kiểm tra đã nhận tiền",
-                        onClick = {
-                            if (amountVnd <= 0L) {
-                                feedbackMessage = "Vui lòng nhập số tiền nộp quỹ lớn hơn 0 đ" to false
-                                return@SpendlyButton
-                            }
-                            scope.launch {
-                                isCheckingOrder = true
-                                feedbackMessage = null
-                                mockBankRepository.checkOrderStatus(orderId)
-                                    .onSuccess { status ->
-                                        if (status.paid) {
-                                            val txId = status.transaction?.transactionId?.ifBlank { orderId } ?: orderId
-                                            val resolvedAmount = status.transaction?.vndAmount?.takeIf { it > 0L } ?: amountVnd
-                                            onPaymentConfirmed(
-                                                resolvedAmount,
-                                                noteInput.trim(),
-                                                txId,
-                                                {
-                                                    isCheckingOrder = false
-                                                    confirmedTxId = txId
-                                                    feedbackMessage = "Đã ghi nhận nộp ${FintechAlgorithm.formatVnd(resolvedAmount)} vào quỹ nhóm!" to true
-                                                    refreshFundBalance()
-                                                },
-                                                { errMsg ->
-                                                    isCheckingOrder = false
-                                                    feedbackMessage = errMsg to false
-                                                }
-                                            )
-                                        } else {
-                                            isCheckingOrder = false
-                                            feedbackMessage = "Chưa ghi nhận thanh toán cho mã $orderId. Vui lòng quét QR trên app MockBank rồi kiểm tra lại." to false
-                                        }
-                                    }
-                                    .onFailure { err ->
-                                        isCheckingOrder = false
-                                        feedbackMessage = (err.message ?: "Không thể kiểm tra trạng thái giao dịch") to false
-                                    }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isCheckingOrder && amountVnd > 0L && confirmedTxId == null,
-                        isLoading = isCheckingOrder,
-                        leadingIcon = Icons.Rounded.CheckCircle
-                    )
                 }
             }
 

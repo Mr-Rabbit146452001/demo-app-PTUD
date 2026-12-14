@@ -73,6 +73,7 @@ sealed class MemberBalanceStatus {
     data object Balanced : MemberBalanceStatus()
 }
 
+// ==================== KHỐI MÔ HÌNH HIỂN THỊ THÀNH VIÊN TRONG NHÓM ====================
 /**
  * Dữ liệu đại diện cho 1 thành viên nhóm
  */
@@ -186,7 +187,7 @@ fun MembersScreen(
         ) {
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 1. TOP APP BAR
+            // ==================== KHỐI 1: TOP APP BAR (QUAY LẠI & TIÊU ĐỀ) ====================
             // Thanh tiêu đề gồm nút quay lại, tên/phụ đề nhóm và nút mở thao tác thêm thành viên
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -350,7 +351,7 @@ fun MembersScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // 2. SUMMARY GRADIENT CARD
+                // ==================== KHỐI 2: THẺ TÓM TẮT TỔNG QUỸ ĐÃ GÓP ====================
                 // Thẻ chuyển sắc nổi bật hiển thị tổng số tiền nhóm đã đóng góp và huy hiệu xác minh
                 GradientCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -402,7 +403,7 @@ fun MembersScreen(
                     }
                 }
 
-                // 3. MEMBERS LIST GLASS CARD
+                // ==================== KHỐI 3: DANH SÁCH THÀNH VIÊN & SỐ DƯ TỪNG NGƯỜI ====================
                 // Thẻ kính mờ liệt kê toàn bộ thành viên trong nhóm kèm đường ngăn cách giữa các hàng
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -425,7 +426,7 @@ fun MembersScreen(
                     }
                 }
 
-                // 4. ADD MEMBER CTA
+                // ==================== KHỐI 4: NÚT THÊM THÀNH VIÊN & HỘP THOẠI NHẬP NHANH ====================
                 // Nút hành động chính phía dưới cùng để kích hoạt luồng thêm thành viên
                 SpendlyButton(
                     text = "Thêm thành viên",

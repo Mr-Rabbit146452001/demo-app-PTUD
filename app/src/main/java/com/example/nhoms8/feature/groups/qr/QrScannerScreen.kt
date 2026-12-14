@@ -131,6 +131,8 @@ fun QrScannerScreen(
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
 
+    // ==================== KHỐI 1: QUẢN LÝ QUYỀN CAMERA, ĐÈN FLASH & CHỌN ẢNH THƯ VIỆN ====================
+    // hasDeliveredResult (AtomicBoolean) đảm bảo mỗi phiên quét chỉ trả kết quả đúng 1 lần, tránh điều hướng lặp.
     val currentOnInviteCodeScanned by rememberUpdatedState(onInviteCodeScanned)
     val hasDeliveredResult = remember { AtomicBoolean(false) }
 
@@ -248,6 +250,7 @@ fun QrScannerScreen(
         return
     }
 
+    // ==================== KHỐI 2: CẤU HÌNH CAMERAX (PREVIEW + IMAGEANALYSIS TRÊN LUỒNG NỀN) ====================
     val previewView = remember(context) {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
@@ -382,6 +385,7 @@ fun QrScannerScreen(
     }
 }
 
+// ==================== KHỐI 3: KHUNG NGẮM QR HIỆU ỨNG LASER & THANH ĐIỀU KHIỂN ĐÈ LÊN CAMERA ====================
 @Composable
 private fun QrViewfinderOverlay(
     isError: Boolean,
@@ -668,6 +672,7 @@ private fun ScannerCircleButton(
     }
 }
 
+// ==================== KHỐI 4: MÀN HÌNH XIN QUYỀN CAMERA & HÀM MỞ CÀI ĐẶT HỆ THỐNG ====================
 @Composable
 private fun QrCameraPermissionRequiredContent(
     hasRequestedOnce: Boolean,

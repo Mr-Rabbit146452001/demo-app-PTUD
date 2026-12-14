@@ -71,6 +71,7 @@ internal val GROUP_BUDGET_PRESETS = listOf(
     BudgetPresetOption("20 tr", 20_000_000L)
 )
 
+// ==================== KHỐI 1: CONTAINER TẠO QUỸ MỚI (SINH MÃ MỜI 6 KÝ TỰ & GÁN OWNER) ====================
 /**
  * Màn hình Tạo quỹ nhóm mới.
  */
@@ -102,6 +103,7 @@ fun CreateGroupScreen(
     )
 }
 
+// ==================== KHỐI 2: FORM NHẬP TÊN QUỸ, MÔ TẢ & CHỌN HẠN MỨC NGÂN SÁCH THÁNG ====================
 /**
  * Giao diện thuần trạng thái cho màn hình Tạo quỹ nhóm mới.
  */

@@ -8,6 +8,7 @@ import java.util.Locale
 object InviteCodeQrParser {
     const val INVITE_CODE_LENGTH = 6
 
+    // ==================== KHỐI 1: 5 REGEX NHẬN DIỆN CÁC ĐỊNH DẠNG MÃ MỜI 6 KÝ TỰ ====================
     private val rawCodeRegex = Regex("^[A-Za-z0-9]{$INVITE_CODE_LENGTH}$")
     private val jsonCodeRegex = Regex(
         """["'](?:inviteCode|code)["']\s*:\s*["']([A-Za-z0-9]{$INVITE_CODE_LENGTH})["']""",
@@ -26,6 +27,7 @@ object InviteCodeQrParser {
         RegexOption.IGNORE_CASE
     )
 
+    // ==================== KHỐI 2: BÓC TÁCH MÃ MỜI & TỪ CHỐI AN TOÀN MÃ QR LẠ (TRẢ VỀ NULL) ====================
     /**
      * Trả về mã mời 6 ký tự viết hoa nếu [rawContent] khớp định dạng mã mời Spendly,
      * hoặc `null` nếu đây là mã QR không hợp lệ / thuộc ứng dụng khác.

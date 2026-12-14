@@ -71,12 +71,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// Bộ lọc 3 chế độ hiển thị trên tab Thông báo
 private enum class NotificationFeedFilter(val label: String) {
     ALL("Tất cả"),
     NOTIFICATIONS("Thông báo"),
     ACTIVITIES("Hoạt động quỹ")
 }
 
+// ==================== KHỐI 1: CONTAINER KẾT NỐI GROUPVIEWMODEL (3 LUỒNG STATEFLOW) ====================
 /**
  * Màn hình Thông báo & Nhật ký hoạt động các quỹ nhóm.
  */
@@ -137,6 +139,7 @@ fun NotificationsScreen(
     )
 }
 
+// ==================== KHỐI 2: GIAO DIỆN THUẦN TRẠNG THÁI (DANH SÁCH CHỜ DUYỆT, THÔNG BÁO & NHẬT KÝ) ====================
 /**
  * Giao diện thuần trạng thái cho màn hình Thông báo & Hoạt động nhóm.
  */
@@ -179,6 +182,7 @@ fun NotificationsContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // --- Phần A: Header "Thông báo" & nút "Đọc hết" ---
             item(key = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -229,6 +233,7 @@ fun NotificationsContent(
                 }
             }
 
+            // --- Phần B: Thanh 3 bộ lọc (Tất cả / Thông báo / Hoạt động quỹ) ---
             item(key = "filter_pills") {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,6 +268,7 @@ fun NotificationsContent(
                     EmptyNotificationsCard(hazeState = hazeState)
                 }
             } else {
+                // --- Phần C: Yêu cầu xin vào nhóm chờ Thủ quỹ duyệt/từ chối ngay tại chỗ ---
                 if (showNotifications && pendingJoinRequests.isNotEmpty()) {
                     item(key = "pending_approvals_title") {
                         Text(
@@ -288,6 +294,7 @@ fun NotificationsContent(
                     }
                 }
 
+                // --- Phần D: Danh sách thông báo cá nhân (có chấm tím báo chưa đọc) ---
                 if (showNotifications && notifications.isNotEmpty()) {
                     item(key = "notif_section_title") {
                         Text(
@@ -310,6 +317,7 @@ fun NotificationsContent(
                     }
                 }
 
+                // --- Phần E: Dòng nhật ký hoạt động gần đây của các quỹ ---
                 if (showActivities && recentActivities.isNotEmpty()) {
                     item(key = "activity_section_title") {
                         Text(
@@ -336,6 +344,7 @@ fun NotificationsContent(
     }
 }
 
+// ==================== KHỐI 3: CÁC THẺ HIỂN THỊ (THÔNG BÁO, HOẠT ĐỘNG QUỸ, CHỜ DUYỆT) ====================
 @Composable
 private fun NotificationItemCard(
     notification: SpendlyNotification,
@@ -683,6 +692,7 @@ private fun IncomingJoinRequestCard(
     }
 }
 
+// ==================== KHỐI 4: HÀM ÁNH XẠ ICON & ĐỊNH DẠNG THỜI GIAN ====================
 private fun notificationIconFor(type: String): ImageVector = when {
     type.equals("JOIN_REQUEST", ignoreCase = true) -> Icons.Rounded.HourglassTop
     type.equals("JOIN_REJECTED", ignoreCase = true) -> Icons.Rounded.Cancel

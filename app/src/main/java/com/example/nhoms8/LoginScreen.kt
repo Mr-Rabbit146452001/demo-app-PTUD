@@ -90,7 +90,9 @@ fun LoginScreen(
     val colors = MaterialTheme.spendlyColors
     val hazeState = rememberHazeState()
 
-    // Khai báo trạng thái dữ liệu biểu mẫu đăng nhập và tùy chọn hiển thị
+    // ==================== KHỐI STATE NỘI BỘ (UI STATE HOISTING) ====================
+    // Dùng rememberSaveable để không mất dữ liệu nhập khi xoay màn hình / tái tạo activity.
+    // Mọi thao tác gọi Firebase đều đẩy ra ngoài qua callback (onLoginSubmit, onForgotPasswordClicked).
     var emailOrPhoneInput by rememberSaveable { mutableStateOf("") }
     var passwordInput by rememberSaveable { mutableStateOf("") }
     var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
@@ -128,7 +130,7 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // 1. BRAND HEADER
+                // ==================== KHỐI 1: LOGO & THƯƠNG HIỆU SPENDLY ====================
                 // Cụm logo và tên thương hiệu Spendly ở đầu màn hình
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -153,7 +155,7 @@ fun LoginScreen(
                     }
                 }
 
-                // 2. HEADLINE
+                // ==================== KHỐI 2: TIÊU ĐỀ CHÀO MỪNG ====================
                 // Tiêu đề chào mừng và đoạn mô tả ngắn hướng dẫn đăng nhập
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -168,7 +170,7 @@ fun LoginScreen(
                     )
                 }
 
-                // 3. FORM GLASS CARD
+                // ==================== KHỐI 3: FORM ĐĂNG NHẬP (EMAIL/SĐT, MẬT KHẨU, GHI NHỚ, QUÊN MK) ====================
                 // Thẻ kính mờ chứa biểu mẫu đăng nhập, cảnh báo lỗi và nút xác thực
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -239,7 +241,7 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        // Hàng tùy chọn ghi nhớ đăng nhập tùy biến và liên kết quên mật khẩu
+                        // --- Hàng chọn "Ghi nhớ đăng nhập" & chuyển sang Quên mật khẩu (mang theo email/SĐT đã nhập) ---
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -294,7 +296,7 @@ fun LoginScreen(
                             )
                         }
 
-                        // Hiển thị khung cảnh báo lỗi màu san hô khi có thông báo lỗi trả về
+                        // --- Banner hiển thị thông báo lỗi trả về từ Firebase Auth / Validation ---
                         if (!errorMessage.isNullOrBlank()) {
                             Row(
                                 modifier = Modifier
@@ -324,7 +326,7 @@ fun LoginScreen(
                             }
                         }
 
-                        // Nút gửi thông tin đăng nhập, tự khóa khi đang xử lý xác thực
+                        // --- Nút gửi yêu cầu đăng nhập (khóa nút & hiện vòng xoay khi isLoading = true) ---
                         SpendlyButton(
                             text = if (isLoading) "Đang xác thực Firebase..." else "Đăng nhập",
                             onClick = {
@@ -343,7 +345,7 @@ fun LoginScreen(
                     }
                 }
 
-                // 4. SOCIAL LOGIN DIVIDER & BUTTONS
+                // ==================== KHỐI 4: ĐĂNG NHẬP MẠNG XÃ HỘI (GOOGLE / APPLE - GIAO DIỆN CHỜ) ====================
                 // Dòng phân cách giữa đăng nhập tài khoản thường và đăng nhập mạng xã hội
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -394,7 +396,7 @@ fun LoginScreen(
                 }
             }
 
-            // 5. FOOTER
+            // ==================== KHỐI 5: CHÂN TRANG (CHUYỂN SANG ĐĂNG KÝ TÀI KHOẢN) ====================
             // Dòng chân trang điều hướng sang màn hình đăng ký cho người dùng mới
             Row(
                 modifier = Modifier
@@ -422,6 +424,7 @@ fun LoginScreen(
     }
 }
 
+// ==================== CÁC COMPONENT VẼ PHỤ TRỢ (NÚT SOCIAL & ICON VECTOR CANVAS) ====================
 /**
  * Hiển thị nút đăng nhập mạng xã hội dạng kính mờ bo tròn viên thuốc (Pill)
  * gồm biểu tượng phía trước và nhãn văn bản ở giữa.

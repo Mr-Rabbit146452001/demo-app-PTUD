@@ -11,6 +11,7 @@ import com.google.firebase.auth.UserProfileChangeRequest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
+// ==================== KHỐI 1: MÔ HÌNH KẾT QUẢ XÁC THỰC (SEALED CLASS AUTHRESULT) ====================
 /**
  * Kết quả trả về của các thao tác xác thực Firebase
  */
@@ -31,6 +32,7 @@ class FirebaseAuthRepository(
     }
 ) {
 
+    // ==================== KHỐI 2: CHUẨN HÓA EMAIL/SĐT & KIỂM TRA PHIÊN HIỆN TẠI ====================
     /**
      * Chuẩn hóa email: Nếu người dùng nhập số điện thoại hoặc username,
      * tự động chuyển đổi thành email hợp lệ theo định dạng domain SpendTogether.
@@ -55,6 +57,7 @@ class FirebaseAuthRepository(
      */
     fun isUserLoggedIn(): Boolean = auth?.currentUser != null
 
+    // ==================== KHỐI 3: ĐĂNG KÝ TÀI KHOẢN MỚI & GÁN TÊN HIỂN THỊ ====================
     /**
      * Đăng ký tài khoản mới bằng Email/Mật khẩu
      */
@@ -99,6 +102,7 @@ class FirebaseAuthRepository(
             }
     }
 
+    // ==================== KHỐI 4: ĐĂNG NHẬP BẰNG EMAIL HOẶC SĐT CHUẨN HÓA ====================
     /**
      * Đăng nhập bằng Email/Mật khẩu
      */
@@ -135,6 +139,7 @@ class FirebaseAuthRepository(
             }
     }
 
+    // ==================== KHỐI 5: GỬI EMAIL KHÔI PHỤC MẬT KHẨU ====================
     /**
      * Quên mật khẩu: Gửi email khôi phục mật khẩu
      */
@@ -166,6 +171,7 @@ class FirebaseAuthRepository(
                 }
         }
 
+    // ==================== KHỐI 6: CẬP NHẬT TÊN HIỂN THỊ (ĐỒNG BỘ TỪ EDIT PROFILE) ====================
     /**
      * Cập nhật tên hiển thị (displayName) trên Firebase Auth cho tài khoản hiện tại.
      */
@@ -206,6 +212,7 @@ class FirebaseAuthRepository(
                 }
         }
 
+    // ==================== KHỐI 7: ĐĂNG XUẤT & VIỆT HÓA CÁC MÃ LỖI FIREBASE ====================
     /**
      * Đăng xuất khỏi Firebase
      */

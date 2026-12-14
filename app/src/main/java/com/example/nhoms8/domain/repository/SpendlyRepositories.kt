@@ -16,10 +16,14 @@ import com.example.nhoms8.domain.model.SpendlySettlement
 import com.example.nhoms8.domain.model.SpendlyUser
 import kotlinx.coroutines.flow.Flow
 
+// ==================== KHỐI 1: USERREPOSITORY — HỒ SƠ CHỦ, LIÊN KẾT MOCKBANK & THÔNG BÁO ====================
+// Áp dụng Clean Architecture + Interface Segregation: tách hợp đồng nghiệp vụ của tài khoản chủ
+// khỏi Firestore để GroupViewModel không phụ thuộc trực tiếp vào Firebase SDK.
 /**
  * Giao diện kho dữ liệu hồ sơ người dùng và thông báo cá nhân.
  */
 interface UserRepository {
+    // --- Nhóm hàm 1.1: Khởi tạo, quan sát realtime & cập nhật hồ sơ cá nhân ---
     suspend fun ensureUserProfile(
         uid: String,
         fullName: String,
@@ -36,21 +40,27 @@ interface UserRepository {
         avatarUrl: String? = null
     ): Result<Unit>
 
+    // --- Nhóm hàm 1.2: Liên kết / hủy liên kết tài khoản ngân hàng MockBank ---
     suspend fun updateLinkedBankAccount(
         uid: String,
         bankAccountNumber: String,
         bankOwnerName: String
     ): Result<Unit>
 
+    // --- Nhóm hàm 1.3: Hộp thư thông báo cá nhân theo thời gian thực ---
     fun observeNotifications(uid: String): Flow<List<SpendlyNotification>>
 
     suspend fun markNotificationRead(uid: String, notificationId: String): Result<Unit>
 }
 
+// ==================== KHỐI 2: GROUPREPOSITORY — ĐA QUỸ, THÀNH VIÊN, DUYỆT GIA NHẬP & PHÂN QUYỀN RBAC ====================
+// Hợp đồng quản trị vòng đời quỹ nhóm: quan sát realtime, tạo/gia nhập quỹ, duyệt yêu cầu Pending -> Approved/Rejected/Cancelled,
+// thêm thành viên thủ công, phân quyền 4 vai trò (OWNER/ADMIN/MEMBER/VIEWER) và cài đặt quỹ.
 /**
  * Giao diện kho dữ liệu quỹ nhóm, thành viên, lời mời và nhật ký hoạt động.
  */
 interface GroupRepository {
+    // --- Nhóm hàm 2.1: Luồng Flow quan sát danh sách quỹ, chi tiết quỹ, thành viên & nhật ký ---
     fun observeUserGroups(uid: String): Flow<List<SpendlyGroup>>
 
     fun observeGroup(groupId: String): Flow<SpendlyGroup?>
@@ -59,6 +69,7 @@ interface GroupRepository {
 
     fun observeGroupActivities(groupId: String): Flow<List<GroupActivity>>
 
+    // --- Nhóm hàm 2.2: Tạo quỹ mới & gia nhập trực tiếp qua mã mời ---
     suspend fun createGroup(
         owner: SpendlyUser,
         name: String,
@@ -71,6 +82,7 @@ interface GroupRepository {
         inviteCode: String
     ): Result<SpendlyGroup>
 
+    // --- Nhóm hàm 2.3: Quy trình yêu cầu gia nhập & phê duyệt (Pending -> Approved / Rejected / Cancelled) ---
     fun observeGroupJoinRequests(groupId: String): Flow<List<SpendlyJoinRequest>>
 
     fun observeUserJoinRequests(uid: String): Flow<List<SpendlyJoinRequest>>
@@ -97,6 +109,7 @@ interface GroupRepository {
         userId: String
     ): Result<Unit>
 
+    // --- Nhóm hàm 2.4: Thêm thành viên thủ công & phân quyền RBAC (OWNER/ADMIN/MEMBER/VIEWER) ---
     suspend fun addManualMember(
         groupId: String,
         actorId: String,
@@ -117,6 +130,7 @@ interface GroupRepository {
         targetUserId: String
     ): Result<Unit>
 
+    // --- Nhóm hàm 2.5: Cài đặt quỹ & khởi tạo quỹ mẫu cho tài khoản mới ---
     suspend fun updateGroupSettings(
         groupId: String,
         name: String,

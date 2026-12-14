@@ -28,6 +28,7 @@ object QrCodeDecoder {
         DecodeHintType.CHARACTER_SET to "UTF-8"
     )
 
+    // ==================== KHỐI 1: GIẢI MÃ QR TỪ LUỒNG CAMERA YUV_420_888 ====================
     /**
      * Giải mã QR từ dữ liệu độ sáng Y (YUV plane 0), hỗ trợ `rowStride > width`
      * để tránh lỗi xiên khung hình trên các thiết bị Samsung/Xiaomi.
@@ -119,6 +120,7 @@ object QrCodeDecoder {
         )
     }
 
+    // ==================== KHỐI 2: GIẢI MÃ QR TỪ BITMAP / ẢNH THƯ VIỆN URI (NÉN <= 1024PX) ====================
     /**
      * Giải mã QR từ [Bitmap].
      */
@@ -169,6 +171,7 @@ object QrCodeDecoder {
         }
     }
 
+    // ==================== KHỐI 3: CHIẾN LƯỢC GIẢI MÃ 2 LỚP ZXING (HYBRID -> GLOBAL HISTOGRAM) ====================
     private fun decodeWithHybridThenHistogram(source: LuminanceSource): String? {
         val reader = MultiFormatReader().apply {
             setHints(decodeHints)

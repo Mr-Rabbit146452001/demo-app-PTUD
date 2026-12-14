@@ -1,4 +1,5 @@
 const http = require("http");
+const https = require("https");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -8,6 +9,14 @@ const PORT = Number(process.env.PORT || 3001);
 const HOST = "0.0.0.0";
 const DB_PATH = path.join(__dirname, "db.json");
 const VND_PER_TOKEN = 10;
+
+const MOMO_CONFIG = {
+  partnerCode: process.env.MOMO_PARTNER_CODE || "MOMO",
+  accessKey: process.env.MOMO_ACCESS_KEY || "F8BBA842ECF85",
+  secretKey: process.env.MOMO_SECRET_KEY || "K951B6PE1waDMi640xX08PD3vg6EkVlz",
+  createEndpoint: "https://test-payment.momo.vn/v2/gateway/api/create",
+  queryEndpoint: "https://test-payment.momo.vn/v2/gateway/api/query",
+};
 
 function nowIso() {
   return new Date().toISOString();
@@ -76,6 +85,7 @@ function createInitialDb() {
   return {
     accounts: seedAccounts,
     transactions: [],
+    momoOrders: [],
   };
 }
 
@@ -91,6 +101,7 @@ function loadDb() {
     return {
       accounts: Array.isArray(parsed.accounts) ? parsed.accounts : [],
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+      momoOrders: Array.isArray(parsed.momoOrders) ? parsed.momoOrders : [],
     };
   } catch (err) {
     console.error("[MockBank] Lỗi đọc db.json, khởi tạo lại mặc định:", err.message);
@@ -175,6 +186,164 @@ function readJsonBody(req) {
   });
 }
 
+function signHmacSha256(rawSignature, secretKey = MOMO_CONFIG.secretKey) {
+  return crypto.createHmac("sha256", secretKey).update(rawSignature, "utf8").digest("hex");
+}
+
+function httpsPostJson(urlString, bodyObject, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlString);
+    const payload = JSON.stringify(bodyObject);
+    const transport = parsed.protocol === "https:" ? https : http;
+    const req = transport.request(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === "https:" ? 443 : 80),
+        path: parsed.pathname + parsed.search,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json; charset=UTF-8",
+          "Content-Length": Buffer.byteLength(payload, "utf8"),
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks).toString("utf8");
+          try {
+            const json = JSON.parse(raw || "{}");
+            resolve({ statusCode: res.statusCode || 500, body: json, raw });
+          } catch (_e) {
+            reject(new Error(`Phản hồi không phải JSON từ ${parsed.hostname} (HTTP ${res.statusCode})`));
+          }
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy(new Error(`Timeout kết nối tới ${parsed.hostname}`));
+    });
+    req.on("error", reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+function fetchLocalNgrokHttpsUrl() {
+  return new Promise((resolve) => {
+    const req = http.get("http://127.0.0.1:4040/api/tunnels", { timeout: 1500 }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => {
+        try {
+          const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          const httpsTunnel = (parsed.tunnels || []).find(
+            (t) => typeof t.public_url === "string" && t.public_url.startsWith("https://")
+          );
+          resolve(httpsTunnel ? httpsTunnel.public_url.replace(/\/+$/, "") : "");
+        } catch (_e) {
+          resolve("");
+        }
+      });
+    });
+    req.on("error", () => resolve(""));
+    req.on("timeout", () => {
+      req.destroy();
+      resolve("");
+    });
+  });
+}
+
+async function resolvePublicBaseUrl(req) {
+  if (process.env.PUBLIC_BASE_URL && process.env.PUBLIC_BASE_URL.trim()) {
+    return process.env.PUBLIC_BASE_URL.trim().replace(/\/+$/, "");
+  }
+  const forwardedHost = String(req.headers["x-forwarded-host"] || "").trim();
+  const host = forwardedHost || String(req.headers.host || "").trim();
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").trim().toLowerCase();
+  if (host && !host.startsWith("127.0.0.1") && !host.startsWith("localhost")) {
+    const proto = forwardedProto === "https" || host.includes("ngrok") ? "https" : "http";
+    return `${proto}://${host}`.replace(/\/+$/, "");
+  }
+  const ngrokUrl = await fetchLocalNgrokHttpsUrl();
+  if (ngrokUrl) return ngrokUrl;
+  return `http://${host || `127.0.0.1:${PORT}`}`.replace(/\/+$/, "");
+}
+
+function buildMomoIpnRawSignature(body) {
+  return (
+    `accessKey=${MOMO_CONFIG.accessKey}` +
+    `&amount=${body.amount ?? ""}` +
+    `&extraData=${body.extraData ?? ""}` +
+    `&message=${body.message ?? ""}` +
+    `&orderId=${body.orderId ?? ""}` +
+    `&orderInfo=${body.orderInfo ?? ""}` +
+    `&orderType=${body.orderType ?? ""}` +
+    `&partnerCode=${body.partnerCode ?? ""}` +
+    `&payType=${body.payType ?? ""}` +
+    `&requestId=${body.requestId ?? ""}` +
+    `&responseTime=${body.responseTime ?? ""}` +
+    `&resultCode=${body.resultCode ?? ""}` +
+    `&transId=${body.transId ?? ""}`
+  );
+}
+
+function creditFundFromMomoOrder(order) {
+  if (!order || Number(order.resultCode) !== 0 || order.creditedToFund) {
+    return false;
+  }
+  const targetAccount =
+    db.accounts.find((a) => a.accountNumber === order.fundAccount) ||
+    db.accounts.find((a) => a.accountNumber === "ACC_STORE_MAIN");
+  if (!targetAccount) {
+    return false;
+  }
+
+  const amountVnd = Number(order.amountVnd || 0);
+  if (!Number.isFinite(amountVnd) || amountVnd <= 0) {
+    return false;
+  }
+  const addedTokens = amountVnd / VND_PER_TOKEN;
+  targetAccount.tokenBalance = Number(targetAccount.tokenBalance || 0) + addedTokens;
+
+  const txId = `TX_MOMO_${order.transId || Date.now()}`;
+  db.transactions.unshift({
+    transactionId: txId,
+    type: "MOMO_TOPUP",
+    orderId: order.orderId,
+    momoTransId: String(order.transId || ""),
+    fromAccount: "MOMO_SANDBOX",
+    toAccount: targetAccount.accountNumber,
+    amount: addedTokens,
+    vndAmount: amountVnd,
+    note: order.orderInfo || "Nạp quỹ qua MoMo Sandbox",
+    createdAt: nowIso(),
+  });
+  order.creditedToFund = true;
+  order.creditTransactionId = txId;
+  saveDb(db);
+  return true;
+}
+
+function toPublicMomoOrderStatus(order) {
+  return {
+    success: true,
+    paid: order.status === "PAID",
+    status: order.status,
+    data: {
+      orderId: order.orderId,
+      transId: String(order.transId || ""),
+      amountVnd: Number(order.amountVnd || 0),
+      fundAccount: order.fundAccount || "ACC_STORE_MAIN",
+      payType: order.payType || "",
+      resultCode: order.resultCode ?? null,
+      message: order.message || "",
+      creditedToFund: Boolean(order.creditedToFund),
+    },
+  };
+}
+
 function getLanIpv4Addresses() {
   const interfaces = os.networkInterfaces();
   const ips = [];
@@ -223,6 +392,22 @@ function renderStatusPage(db) {
     )
     .join("");
 
+  const momoRows = (db.momoOrders || [])
+    .slice(0, 15)
+    .map(
+      (m) => `
+      <tr>
+        <td><code>${m.orderId}</code></td>
+        <td><code>${m.fundAccount}</code></td>
+        <td>${Number(m.amountVnd || 0).toLocaleString("vi-VN")} đ</td>
+        <td><strong>${m.status}</strong></td>
+        <td><code>${m.transId || "-"}</code></td>
+        <td>${m.creditedToFund ? "Đã cộng quỹ" : "Chưa cộng"}</td>
+        <td>${m.createdAt}</td>
+      </tr>`
+    )
+    .join("");
+
   return `<!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -253,6 +438,13 @@ function renderStatusPage(db) {
     <table>
       <thead><tr><th>Số TK</th><th>Chủ tài khoản</th><th>SĐT</th><th>PIN</th><th>Số dư</th></tr></thead>
       <tbody>${accountRows}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Đơn MoMo Sandbox gần đây (${(db.momoOrders || []).length})</h2>
+    <table>
+      <thead><tr><th>Order ID</th><th>TK Quỹ nhận</th><th>Số tiền</th><th>Trạng thái</th><th>MoMo TransId</th><th>Cộng quỹ</th><th>Thời gian</th></tr></thead>
+      <tbody>${momoRows || '<tr><td colspan="7">Chưa có đơn MoMo Sandbox</td></tr>'}</tbody>
     </table>
   </div>
   <div class="card">
@@ -883,6 +1075,295 @@ const server = http.createServer(async (req, res) => {
         success: true,
         data: items,
       });
+      return;
+    }
+
+    // 13. MoMo Sandbox v2: Tạo lệnh thanh toán nạp quỹ
+    if (req.method === "POST" && pathname === "/api/momo/create-payment") {
+      const body = await readJsonBody(req);
+      const amount = Math.round(Number(body.amount));
+      if (!Number.isFinite(amount) || amount < 1000 || amount > 50000000) {
+        sendJson(res, 400, {
+          success: false,
+          message: "Số tiền nạp MoMo Sandbox phải từ 1.000 đ đến 50.000.000 đ",
+          data: null,
+        });
+        return;
+      }
+
+      const fundAccount = String(body.fundAccount || "ACC_STORE_MAIN").trim() || "ACC_STORE_MAIN";
+      const groupId = String(body.groupId || "").trim();
+      const groupName = String(body.groupName || "Quỹ Spendly").trim();
+      const orderInfo = String(body.orderInfo || `Nạp quỹ ${groupName}`).trim();
+      const redirectUrl = String(body.redirectUrl || "spendly://momo-return").trim() || "spendly://momo-return";
+
+      const orderId = `MOMO_FUND_${Date.now()}_${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+      const requestId = orderId;
+      const publicBase = await resolvePublicBaseUrl(req);
+      const ipnUrl = `${publicBase}/api/momo/ipn`;
+      const extraData = Buffer.from(JSON.stringify({ groupId, fundAccount }), "utf8").toString("base64");
+      const requestedType = String(body.requestType || "").trim();
+      const requestType =
+        requestedType === "captureWallet" || requestedType === "payWithATM"
+          ? requestedType
+          : "payWithATM";
+
+      const rawSignature =
+        `accessKey=${MOMO_CONFIG.accessKey}` +
+        `&amount=${amount}` +
+        `&extraData=${extraData}` +
+        `&ipnUrl=${ipnUrl}` +
+        `&orderId=${orderId}` +
+        `&orderInfo=${orderInfo}` +
+        `&partnerCode=${MOMO_CONFIG.partnerCode}` +
+        `&redirectUrl=${redirectUrl}` +
+        `&requestId=${requestId}` +
+        `&requestType=${requestType}`;
+      const signature = signHmacSha256(rawSignature);
+
+      const momoReqBody = {
+        partnerCode: MOMO_CONFIG.partnerCode,
+        partnerName: "Spendly Group Wallet",
+        storeId: "SpendlyGroup08",
+        requestId,
+        amount,
+        orderId,
+        orderInfo,
+        redirectUrl,
+        ipnUrl,
+        lang: "vi",
+        extraData,
+        requestType,
+        autoCapture: true,
+        signature,
+      };
+
+      const momoRes = await httpsPostJson(MOMO_CONFIG.createEndpoint, momoReqBody);
+      const resBody = momoRes.body || {};
+      const resultCode = Number(resBody.resultCode ?? -1);
+
+      if (momoRes.statusCode >= 400 || (resultCode !== 0 && !resBody.payUrl)) {
+        sendJson(res, 502, {
+          success: false,
+          message: resBody.message || `MoMo Sandbox từ chối tạo lệnh (resultCode=${resultCode})`,
+          data: resBody,
+        });
+        return;
+      }
+
+      const orderRecord = {
+        orderId,
+        requestId,
+        amountVnd: amount,
+        fundAccount,
+        groupId,
+        groupName,
+        orderInfo,
+        redirectUrl,
+        ipnUrl,
+        extraData,
+        payUrl: resBody.payUrl || "",
+        deeplink: resBody.deeplink || "",
+        qrCodeUrl: resBody.qrCodeUrl || "",
+        shortLink: resBody.shortLink || "",
+        status: resultCode === 0 ? "PENDING" : "FAILED",
+        resultCode,
+        message: resBody.message || "Thành công",
+        transId: "",
+        payType: "",
+        creditedToFund: false,
+        createdAt: nowIso(),
+        paidAt: null,
+      };
+
+      db.momoOrders = Array.isArray(db.momoOrders) ? db.momoOrders : [];
+      db.momoOrders.unshift(orderRecord);
+      saveDb(db);
+
+      sendJson(res, 200, {
+        success: true,
+        message: resBody.message || "Đã tạo phiên thanh toán MoMo Sandbox",
+        data: {
+          orderId: orderRecord.orderId,
+          requestId: orderRecord.requestId,
+          amountVnd: orderRecord.amountVnd,
+          fundAccount: orderRecord.fundAccount,
+          orderInfo: orderRecord.orderInfo,
+          payUrl: orderRecord.payUrl,
+          deeplink: orderRecord.deeplink,
+          qrCodeUrl: orderRecord.qrCodeUrl,
+          shortLink: orderRecord.shortLink,
+          resultCode: orderRecord.resultCode,
+          message: orderRecord.message,
+          ipnUrl: orderRecord.ipnUrl,
+        },
+      });
+      return;
+    }
+
+    // 14. MoMo Sandbox v2: Nhận IPN Webhook xác thực HMAC-SHA256
+    if (req.method === "POST" && pathname === "/api/momo/ipn") {
+      const body = await readJsonBody(req);
+      const expectedSignature = signHmacSha256(buildMomoIpnRawSignature(body));
+      const providedSignature = String(body.signature || "").trim();
+
+      if (!providedSignature || providedSignature.toLowerCase() !== expectedSignature.toLowerCase()) {
+        sendJson(res, 400, {
+          success: false,
+          message: "Chữ ký HMAC-SHA256 từ MoMo IPN không hợp lệ",
+        });
+        return;
+      }
+
+      const orderId = String(body.orderId || "").trim();
+      const order = (db.momoOrders || []).find((o) => o.orderId === orderId);
+      if (order) {
+        const resultCode = Number(body.resultCode ?? -1);
+        order.resultCode = resultCode;
+        order.message = String(body.message || "");
+        order.transId = String(body.transId || order.transId || "");
+        order.payType = String(body.payType || order.payType || "");
+        if (resultCode === 0) {
+          order.status = "PAID";
+          order.paidAt = order.paidAt || nowIso();
+          creditFundFromMomoOrder(order);
+        } else {
+          order.status = "FAILED";
+        }
+        saveDb(db);
+      }
+
+      res.writeHead(204, { "Access-Control-Allow-Origin": "*" });
+      res.end();
+      return;
+    }
+
+    // 15. MoMo Sandbox v2: Giả lập IPN thành công hợp lệ (phục vụ demo khi không cài MoMo Test)
+    if (req.method === "POST" && pathname.startsWith("/api/momo/orders/") && pathname.endsWith("/simulate-ipn")) {
+      const orderId = decodeURIComponent(
+        pathname.slice("/api/momo/orders/".length, pathname.length - "/simulate-ipn".length)
+      ).trim();
+      const order = (db.momoOrders || []).find((o) => o.orderId === orderId);
+      if (!order) {
+        sendJson(res, 404, {
+          success: false,
+          message: `Không tìm thấy đơn MoMo ${orderId}`,
+        });
+        return;
+      }
+
+      const simPayload = {
+        partnerCode: MOMO_CONFIG.partnerCode,
+        orderId: order.orderId,
+        requestId: order.requestId,
+        amount: order.amountVnd,
+        orderInfo: order.orderInfo,
+        orderType: "momo_wallet",
+        transId: order.transId || `${Date.now()}`,
+        resultCode: 0,
+        message: "Thành công (Mô phỏng IPN MoMo Sandbox).",
+        payType: "momo_sandbox_sim",
+        responseTime: Date.now(),
+        extraData: order.extraData || "",
+      };
+      simPayload.signature = signHmacSha256(buildMomoIpnRawSignature(simPayload));
+
+      const expectedSignature = signHmacSha256(buildMomoIpnRawSignature(simPayload));
+      if (simPayload.signature !== expectedSignature) {
+        sendJson(res, 500, {
+          success: false,
+          message: "Lỗi kiểm chứng chữ ký mô phỏng IPN",
+        });
+        return;
+      }
+
+      order.resultCode = simPayload.resultCode;
+      order.message = simPayload.message;
+      order.transId = String(simPayload.transId);
+      order.payType = simPayload.payType;
+      order.status = "PAID";
+      order.paidAt = order.paidAt || nowIso();
+      creditFundFromMomoOrder(order);
+      saveDb(db);
+
+      sendJson(res, 200, toPublicMomoOrderStatus(order));
+      return;
+    }
+
+    // 16. MoMo Sandbox v2: Kiểm tra trạng thái đơn (Query MoMo Sandbox nếu chưa PAID)
+    if (req.method === "GET" && pathname.startsWith("/api/momo/orders/")) {
+      const orderId = decodeURIComponent(pathname.slice("/api/momo/orders/".length)).trim();
+      const order = (db.momoOrders || []).find((o) => o.orderId === orderId);
+      if (!order) {
+        sendJson(res, 404, {
+          success: false,
+          message: `Không tìm thấy đơn MoMo ${orderId}`,
+        });
+        return;
+      }
+
+      if (order.status !== "PAID") {
+        try {
+          const queryReqId = `QUERY_${Date.now()}_${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+          const rawQuerySig =
+            `accessKey=${MOMO_CONFIG.accessKey}` +
+            `&orderId=${order.orderId}` +
+            `&partnerCode=${MOMO_CONFIG.partnerCode}` +
+            `&requestId=${queryReqId}`;
+          const queryRes = await httpsPostJson(MOMO_CONFIG.queryEndpoint, {
+            partnerCode: MOMO_CONFIG.partnerCode,
+            requestId: queryReqId,
+            orderId: order.orderId,
+            lang: "vi",
+            signature: signHmacSha256(rawQuerySig),
+          });
+          const qBody = queryRes.body || {};
+          if (typeof qBody.resultCode === "number") {
+            order.resultCode = qBody.resultCode;
+            order.message = String(qBody.message || order.message || "");
+            if (qBody.transId) order.transId = String(qBody.transId);
+            if (qBody.payType) order.payType = String(qBody.payType);
+            if (qBody.resultCode === 0) {
+              order.status = "PAID";
+              order.paidAt = order.paidAt || nowIso();
+              creditFundFromMomoOrder(order);
+            } else if (![1000, 7000, 7002, 9000].includes(qBody.resultCode)) {
+              order.status = "FAILED";
+            }
+            saveDb(db);
+          }
+        } catch (err) {
+          console.warn("[MoMo Query] Không thể query MoMo Sandbox:", err.message);
+        }
+      }
+
+      sendJson(res, 200, toPublicMomoOrderStatus(order));
+      return;
+    }
+
+    // 17. MoMo Sandbox Return HTML (redirect về Deep Link Spendly)
+    if (req.method === "GET" && pathname === "/api/momo/return") {
+      const orderId = parsedUrl.searchParams.get("orderId") || "";
+      const resultCode = parsedUrl.searchParams.get("resultCode") || "";
+      const transId = parsedUrl.searchParams.get("transId") || "";
+      const deepLinkUrl =
+        `spendly://momo-return?orderId=${encodeURIComponent(orderId)}` +
+        `&resultCode=${encodeURIComponent(resultCode)}` +
+        `&transId=${encodeURIComponent(transId)}`;
+      const isOk = resultCode === "0";
+      sendHtml(
+        res,
+        200,
+        `<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>` +
+          `<title>Kết quả MoMo Sandbox</title><meta http-equiv="refresh" content="1;url=${deepLinkUrl}"/>` +
+          `<style>body{font-family:system-ui,sans-serif;background:#090d11;color:#f1f5f9;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}` +
+          `.card{background:#131a22;border:1px solid #232d3b;border-radius:16px;padding:24px;max-width:360px;text-align:center}` +
+          `.btn{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:999px;background:#a50064;color:#fff;text-decoration:none;font-weight:700}</style></head>` +
+          `<body><div class="card"><h2>${isOk ? "Thanh toán MoMo thành công!" : "Đang quay lại Spendly..."}</h2>` +
+          `<p>Mã đơn: <code>${orderId || "-"}</code></p>` +
+          `<a class="btn" href="${deepLinkUrl}">Quay lại ứng dụng Spendly</a>` +
+          `<script>setTimeout(function(){window.location.href=${JSON.stringify(deepLinkUrl)};},300);</script></div></body></html>`
+      );
       return;
     }
 

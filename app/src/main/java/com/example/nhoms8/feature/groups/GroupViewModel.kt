@@ -44,6 +44,8 @@ import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
+// ==================== KHỐI 1: MÔ HÌNH TRẠNG THÁI UI (GROUP STATS, LIST STATE & DETAIL STATE) ====================
+// Các data class bất biến dùng để Jetpack Compose render danh sách quỹ, chi tiết 6 tab của quỹ và thông báo.
 /**
  * Thống kê tài chính tổng hợp cho một quỹ nhóm trên danh sách quỹ.
  */
@@ -162,6 +164,9 @@ class GroupViewModel @JvmOverloads constructor(
     autoBindDefaultUser: Boolean = false
 ) : ViewModel() {
 
+    // ==================== KHỐI 2: STATE NỘI BỘ & BỘ NHỚ ĐỆM CHI TIẾT QUỸ (CONCURRENTHASHMAP) ====================
+    // _currentUser giữ hồ sơ tài khoản chủ hiện tại; groupDetailFlows cache StateFlow theo từng groupId
+    // để tránh đăng ký lặp listener Firestore mỗi lần Compose recompose hoặc chuyển qua lại giữa các tab.
     private val _currentUser = MutableStateFlow(
         if (autoBindDefaultUser) DEFAULT_OFFLINE_USER else SpendlyUser()
     )
@@ -176,6 +181,9 @@ class GroupViewModel @JvmOverloads constructor(
     private val groupDetailFlows = ConcurrentHashMap<String, StateFlow<GroupDetailUiState>>()
     private var bootstrapJob: Job? = null
 
+    // ==================== KHỐI 3: CÁC LUỒNG REACTIVE STATEFLOW (FLATMAPLATEST + WHILESUBSCRIBED 5S) ====================
+    // Chuỗi map { it.uid }.distinctUntilChanged().flatMapLatest tự động hủy stream Firestore cũ
+    // và mở stream mới ngay khi người dùng đăng nhập hoặc chuyển tài khoản.
     private val userProfileSyncFlow: Flow<SpendlyUser?> = _currentUser
         .map { it.uid }
         .distinctUntilChanged()
@@ -259,6 +267,7 @@ class GroupViewModel @JvmOverloads constructor(
             initialValue = emptyList()
         )
 
+    // Tự động tổng hợp yêu cầu xin gia nhập đang chờ duyệt từ các quỹ mà user là Chủ quỹ hoặc có quyền canManageGroup()
     val incomingJoinRequestsForManager: StateFlow<List<SpendlyJoinRequest>> = _currentUser
         .map { it.uid }
         .distinctUntilChanged()
@@ -330,6 +339,7 @@ class GroupViewModel @JvmOverloads constructor(
         initialValue = GroupListUiState()
     )
 
+    // Luồng hộp thư thông báo cá nhân & đếm số thông báo chưa đọc theo thời gian thực (giữ sống 5s sau khi rời màn hình)
     val notifications: StateFlow<List<SpendlyNotification>> = _currentUser
         .map { it.uid }
         .distinctUntilChanged()
@@ -414,6 +424,9 @@ class GroupViewModel @JvmOverloads constructor(
         }
     }
 
+    // ==================== KHỐI 4: VÒNG ĐỜI PHIÊN ĐĂNG NHẬP (RESETSESSION & BINDUSER) ====================
+    // resetSession() hủy bootstrapJob và xóa sạch cache groupDetailFlows để chống rò rỉ dữ liệu giữa 2 tài khoản;
+    // bindUser() đồng bộ users/{uid} lên Firestore và tự tạo quỹ mẫu nếu user mới chưa tham gia quỹ nào.
     /**
      * Xóa sạch trạng thái phiên nhóm khi người dùng đăng xuất.
      */
@@ -468,6 +481,8 @@ class GroupViewModel @JvmOverloads constructor(
         }
     }
 
+    // ==================== KHỐI 5: CẬP NHẬT HỒ SƠ CÁ NHÂN & LIÊN KẾT / HỦY LIÊN KẾT MOCKBANK ====================
+    // Chuẩn hóa tên/SĐT/tài khoản ngân hàng trước khi gọi UserRepository, cập nhật StateFlow ngay và báo qua OperationStatus.
     /**
      * Cập nhật hồ sơ cá nhân của tài khoản chủ đang đăng nhập (`users/{uid}`) và đồng bộ ngay trạng thái UI.
      */
@@ -851,6 +866,9 @@ class GroupViewModel @JvmOverloads constructor(
         }
     }
 
+    // ==================== KHỐI 6: QUAN SÁT CHI TIẾT QUỸ THEO THỜI GIAN THỰC (OBSERVEGROUPDETAIL CACHE) ====================
+    // Dùng groupDetailFlows.getOrPut(groupId) kết hợp combine(coreFlow, ledgerFlow, _operationStatus)
+    // với SharingStarted.WhileSubscribed(5_000L) để chia sẻ cùng 1 StateFlow cho toàn màn hình Chi tiết quỹ.
     /**
      * Theo dõi trạng thái chi tiết 6 tab của một quỹ nhóm theo thời gian thực.
      */
@@ -896,6 +914,9 @@ class GroupViewModel @JvmOverloads constructor(
         }
     }
 
+    // ==================== KHỐI 7: THAO TÁC QUỸ NHÓM, DUYỆT YÊU CẦU GIA NHẬP & PHÂN QUYỀN RBAC ====================
+    // Tất cả hành động (lọc tìm kiếm, đọc thông báo, tạo quỹ, xin gia nhập, duyệt/từ chối/hủy yêu cầu,
+    // thêm thành viên thủ công, đổi vai trò RBAC, rời/xóa khỏi quỹ, cài đặt quỹ) đều đi qua mẫu OperationStatus.
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
@@ -1348,6 +1369,9 @@ class GroupViewModel @JvmOverloads constructor(
     )
 
     companion object {
+        // ==================== KHỐI 8: HÀM VALIDATE HỒ SƠ & VIEWMODEL FACTORY ====================
+        // Kiểm tra họ tên (>= 2 ký tự) và chuẩn hóa số điện thoại (9–15 chữ số);
+        // cung cấp ViewModelProvider.Factory nhận Repository interface để dễ thay thế bằng In-Memory Repo khi Unit Test.
         /**
          * Kiểm tra hợp lệ họ tên & số điện thoại của tài khoản chủ trước khi lưu.
          * Trả về thông báo lỗi tiếng Việt hoặc `null` nếu hợp lệ.

@@ -179,11 +179,17 @@ fun HomeScreen(
     onManageBankClicked: () -> Unit = {}
 ) {
     // Khởi tạo trạng thái kính mờ Haze và 1 Animatable duy nhất chạy thuần trên GPU (0 Recomposition/frame)
+    // Lưu trạng thái hiệu ứng kính mờ Haze dùng chung cho nền hữu cơ và các bề mặt kính
     val hazeState = rememberHazeState()
+    // Lưu tab đang chọn trên thanh điều hướng đáy nội bộ
     var selectedTab by remember { mutableStateOf(BottomNavTab.HOME) }
+    // Lưu mã định danh ô chức năng đang chạy hiệu ứng nhấn mở (null khi ở trạng thái nghỉ)
     var launchingTileId by remember { mutableStateOf<String?>(null) }
+    // Tiến độ hoạt ảnh duy nhất (0f -> 1f) đọc trực tiếp trên GPU để tránh gây Recomposition mỗi khung hình
     val launchProgress = remember { Animatable(0f) }
+    // Phạm vi Coroutine gắn với vòng đời HomeScreen để điều phối chuỗi hoạt ảnh mở chức năng
     val launchScope = rememberCoroutineScope()
+    // Đường cong giảm tốc mượt (ease-out) giúp nhịp phóng to ô chức năng tự nhiên
     val smoothOutEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
 
     /**
@@ -192,21 +198,31 @@ fun HomeScreen(
     fun launchFeatureWithEffect(tileId: String, action: () -> Unit) {
         // Bỏ qua nếu đang trong nhịp chuyển màn để tránh bấm trùng
         if (launchingTileId != null) return
+        // Ghi nhận ô chức năng đang kích hoạt để nâng zIndex và làm mờ các thành phần còn lại
         launchingTileId = tileId
+        // Khởi chạy coroutine điều khiển song song hoạt ảnh phóng to và thời điểm điều hướng
         launchScope.launch {
+            // Đưa tiến độ hoạt ảnh về mốc gốc 0f trước khi bắt đầu nhịp mở mới
             launchProgress.snapTo(0f)
             // Đẩy hoạt ảnh phóng to - ngả bóng mượt đồng thời kích hoạt điều hướng gối nhịp ở 145ms
+            // Tạo tác vụ con đẩy tiến độ từ 0f lên 1f trong 220ms theo đường cong smoothOutEasing
             val animJob = launch {
                 launchProgress.animateTo(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = 220, easing = smoothOutEasing)
                 )
             }
+            // Chờ 145ms để ô chức năng kịp phóng to nổi bật rồi mới kích hoạt chuyển màn gối nhịp
             delay(145L)
+            // Gọi callback điều hướng sang màn hình chức năng tương ứng
             action()
+            // Chờ tác vụ hoạt ảnh hoàn tất mốc 1f để không bị ngắt đột ngột
             animJob.join()
+            // Giữ trạng thái cuối thêm 220ms trong lúc màn hình đích phủ lên trước khi hoàn nguyên
             delay(220L)
+            // Đưa tiến độ hoạt ảnh về 0f để màn hình Home sạch sẽ khi người dùng quay lại
             launchProgress.snapTo(0f)
+            // Giải phóng khóa đang mở tính năng để cho phép nhận thao tác chạm tiếp theo
             launchingTileId = null
         }
     }
@@ -221,18 +237,23 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    // Đọc tiến độ hiện tại trực tiếp trong pha Draw của GPU
                     val p = launchProgress.value
+                    // Chỉ vẽ lớp phủ tối khi tiến độ vượt ngưỡng nhỏ để tiết kiệm thao tác vẽ lúc nghỉ
                     if (p > 0.001f) {
+                        // Phủ lớp tím đậm bán trong suốt tăng dần độ mờ tối đa 28% giúp tập trung vào nút đang mở
                         drawRect(color = Color(0xFF140D26).copy(alpha = p * 0.28f))
                     }
                 }
         )
 
+        // Khung cột ngoài cùng chiếm toàn màn hình và tự chừa vùng thanh trạng thái (status bar)
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
+            // Vùng nội dung cuộn dọc chiếm phần còn lại với lề ngang 18dp và khoảng cách 16dp giữa các khối
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -240,18 +261,25 @@ fun HomeScreen(
                     .padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                // Khoảng đệm nhỏ phía trên giúp tiêu đề chào mừng thoáng mắt
                 Spacer(modifier = Modifier.height(6.dp))
 
                 // 1. TOP GREETING HEADER (lùi nhẹ & ngả tối thuần GPU trong graphicsLayer)
                 Box(
                     modifier = Modifier.graphicsLayer {
+                        // Đọc tiến độ mở tính năng trực tiếp trên tầng GPU Layer
                         val p = launchProgress.value
+                        // Giảm độ mờ phần tiêu đề tối đa 42% khi người dùng nhấn một ô chức năng
                         alpha = 1f - p * 0.42f
+                        // Tính hệ số thu nhỏ nhẹ tối đa 2.5% tạo cảm giác tiêu đề lùi sâu về nền
                         val s = 1f - p * 0.025f
+                        // Áp dụng hệ số thu nhỏ theo trục ngang X
                         scaleX = s
+                        // Áp dụng hệ số thu nhỏ theo trục dọc Y đồng bộ với trục X
                         scaleY = s
                     }
                 ) {
+                    // Hiển thị thanh tiêu đề chào mừng gồm avatar viết tắt, tên người dùng và nút chuông thông báo
                     HomeGreetingHeader(
                         userName = userName,
                         userInitials = userInitials,
@@ -263,13 +291,19 @@ fun HomeScreen(
                 // 2. HERO MOCKBANK BALANCE CARD (lùi nhẹ & ngả tối thuần GPU trong graphicsLayer)
                 Box(
                     modifier = Modifier.graphicsLayer {
+                        // Đọc tiến độ hoạt ảnh trực tiếp trên GPU để đồng bộ nhịp lùi nền với thanh tiêu đề
                         val p = launchProgress.value
+                        // Làm mờ thẻ số dư tối đa 42% để làm nổi bật ô chức năng đang phóng to
                         alpha = 1f - p * 0.42f
+                        // Tính hệ số thu nhỏ nhẹ tối đa 2.5% tạo chiều sâu nền
                         val s = 1f - p * 0.025f
+                        // Áp dụng tỷ lệ thu nhỏ theo chiều ngang
                         scaleX = s
+                        // Áp dụng tỷ lệ thu nhỏ theo chiều dọc giữ nguyên tỷ lệ thẻ
                         scaleY = s
                     }
                 ) {
+                    // Hiển thị thẻ số dư MockBank nổi bật, fallback sang userName nếu tên chủ tài khoản trống
                     MockBankHeroBalanceCard(
                         bankAccountNumber = bankAccountNumber,
                         bankOwnerName = bankOwnerName.ifBlank { userName },
@@ -282,6 +316,7 @@ fun HomeScreen(
                 }
 
                 // 3. FEATURE GRID (2x2 LARGE ACTION TILES WITH SMOOTH GPU ZOOM & SHADOW)
+                // Hiển thị lưới 2x2 gồm 4 ô chức năng lớn, mỗi sự kiện bấm đều bọc qua hiệu ứng phóng to GPU
                 HomeQuickActionsGrid(
                     hazeState = hazeState,
                     launchingTileId = launchingTileId,
@@ -294,8 +329,10 @@ fun HomeScreen(
 
                 // 4. BOTTOM SPACER FOR OVERLAID 5-TAB SPENDLY BOTTOM BAR
                 if (showBottomBar) {
+                    // Chừa khoảng đệm 14dp khi sử dụng thanh điều hướng nội bộ đặt ngay bên dưới
                     Spacer(modifier = Modifier.height(14.dp))
                 } else {
+                    // Chừa khoảng trống 108dp kèm phần thanh điều hướng hệ thống để không bị thanh 5 tab nổi che khuất
                     Spacer(modifier = Modifier.height(108.dp))
                     Spacer(modifier = Modifier.navigationBarsPadding())
                 }
@@ -303,6 +340,7 @@ fun HomeScreen(
 
             // Hiển thị thanh điều hướng đáy nội bộ nếu màn hình tự quản lý thanh tab
             if (showBottomBar) {
+                // Dựng thanh điều hướng đáy 4 tab kính mờ kiểu cũ khi không dùng thanh 5 tab của shell chính
                 HomeLegacyLavenderBottomBar(
                     selectedTab = selectedTab,
                     hazeState = hazeState,
@@ -409,7 +447,9 @@ private fun MockBankHeroBalanceCard(
     onManageClicked: () -> Unit
 ) {
     // Kiểm tra trạng thái đã liên kết tài khoản MockBank và lưu cờ ẩn/hiện số dư qua vòng đời
+    // Xác định đã liên kết MockBank khi chuỗi số tài khoản khác rỗng
     val isLinked = bankAccountNumber.isNotBlank()
+    // Lưu cờ ẩn/hiện số dư bền vững qua thay đổi cấu hình (như xoay màn hình)
     var isBalanceHidden by rememberSaveable { mutableStateOf(false) }
 
     // Thẻ chuyển sắc nổi bật cho phép chạm để đi tới màn hình quản lý/liên kết MockBank
@@ -420,6 +460,7 @@ private fun MockBankHeroBalanceCard(
             .clickable(role = Role.Button, onClick = onManageClicked),
         contentPadding = PaddingValues(20.dp)
     ) {
+        // Phân nhánh giao diện: đã liên kết hiển thị số dư & thông tin TK, chưa liên kết hiển thị lời mời kết nối
         if (isLinked) {
             // Xác định đã có dữ liệu số dư đồng bộ để quyết định cách hiển thị
             val hasSyncedBalance = bankBalanceVndFormatted.isNotBlank()
@@ -430,11 +471,13 @@ private fun MockBankHeroBalanceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Cụm bên trái chứa biểu tượng ngân hàng hình tròn và nhãn tiêu đề thẻ
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    // Khung tròn nền kính mờ bọc biểu tượng ngân hàng
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -443,6 +486,7 @@ private fun MockBankHeroBalanceCard(
                             .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Biểu tượng tòa nhà ngân hàng đại diện cho tài khoản MockBank
                         Icon(
                             imageVector = Icons.Rounded.AccountBalance,
                             contentDescription = null,
@@ -450,6 +494,7 @@ private fun MockBankHeroBalanceCard(
                             modifier = Modifier.size(15.dp)
                         )
                     }
+                    // Tiêu đề thẻ số dư giữ gọn trên 1 dòng, tự cắt bằng dấu ba chấm khi hẹp
                     Text(
                         text = "Số dư tài khoản MockBank",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -459,6 +504,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
 
+                // Khoảng đệm ngăn cách cụm tiêu đề với cụm nút thao tác bên phải
                 Spacer(modifier = Modifier.width(8.dp))
 
                 // Cụm bên phải: vòng xoay tải khi đang đồng bộ và nút đảo trạng thái ẩn/hiện số dư
@@ -466,6 +512,7 @@ private fun MockBankHeroBalanceCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Hiển thị vòng xoay nhỏ khi đang đồng bộ số dư từ máy chủ MockBank
                     if (isLoading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(15.dp),
@@ -473,6 +520,7 @@ private fun MockBankHeroBalanceCard(
                             strokeWidth = 2.dp
                         )
                     }
+                    // Nút tròn hình con mắt cho phép bấm để đảo trạng thái ẩn/hiện số dư
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -481,10 +529,12 @@ private fun MockBankHeroBalanceCard(
                             .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                             .clickable(
                                 role = Role.Button,
+                                // Đảo cờ isBalanceHidden mỗi khi người dùng chạm nút con mắt
                                 onClick = { isBalanceHidden = !isBalanceHidden }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Chuyển đổi biểu tượng mắt gạch chéo/mắt mở và mô tả trợ năng theo trạng thái ẩn
                         Icon(
                             imageVector = if (isBalanceHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                             contentDescription = if (isBalanceHidden) "Hiện số dư" else "Ẩn số dư",
@@ -495,11 +545,13 @@ private fun MockBankHeroBalanceCard(
                 }
             }
 
+            // Khoảng cách dọc giữa thanh tiêu đề thẻ và dòng số dư chính
             Spacer(modifier = Modifier.height(12.dp))
 
             // Số dư chính (VND làm chữ lớn)
             when {
                 isBalanceHidden -> {
+                    // Che số dư VND bằng chuỗi dấu chấm tròn khi người dùng bật chế độ ẩn số dư
                     Text(
                         text = "•••••••• đ",
                         style = SpendlyTextStyles.moneyHero,
@@ -509,6 +561,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 hasSyncedBalance -> {
+                    // Hiển thị số dư VND đã định dạng nổi bật bằng kiểu chữ moneyHero
                     Text(
                         text = bankBalanceVndFormatted,
                         style = SpendlyTextStyles.moneyHero,
@@ -518,6 +571,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 isLoading -> {
+                    // Hiển thị trạng thái đang đồng bộ khi chưa có số dư cũ và đang tải dữ liệu
                     Text(
                         text = "Đang đồng bộ...",
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -527,6 +581,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 else -> {
+                    // Hiển thị dấu gạch giữ chỗ "-- đ" khi chưa đồng bộ được số dư
                     Text(
                         text = "-- đ",
                         style = SpendlyTextStyles.moneyHero,
@@ -537,11 +592,13 @@ private fun MockBankHeroBalanceCard(
                 }
             }
 
+            // Khoảng cách nhỏ giữa dòng số dư VND và dòng quy đổi Token
             Spacer(modifier = Modifier.height(4.dp))
 
             // Dòng quy đổi Token (1 Token = 10 đ) hoặc trạng thái đồng bộ
             when {
                 isBalanceHidden -> {
+                    // Ẩn số lượng Token quy đổi nhưng vẫn giữ thông tin tỷ giá 1 Token = 10 đ
                     Text(
                         text = "≈ •••• Token  ·  1 Token = 10 đ",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -551,7 +608,9 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 hasSyncedBalance -> {
+                    // Lấy chuỗi Token đã định dạng hoặc mặc định "0" nếu rỗng
                     val tokenLabel = bankTokenBalanceFormatted.ifBlank { "0" }
+                    // Hiển thị số Token quy đổi tương đương kèm tỷ giá 1 Token = 10 đ
                     Text(
                         text = "≈ $tokenLabel Token  ·  1 Token = 10 đ",
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
@@ -561,16 +620,19 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 !errorMessage.isNullOrBlank() -> {
+                    // Hiển thị biểu tượng cảnh báo cùng thông báo lỗi khi chưa có số dư cũ để hiển thị
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        // Biểu tượng chấm than báo lỗi đồng bộ màu hồng nhạt
                         Icon(
                             imageVector = Icons.Rounded.ErrorOutline,
                             contentDescription = null,
                             tint = Color(0xFFFFD6D6),
                             modifier = Modifier.size(15.dp)
                         )
+                        // Nội dung lỗi giới hạn tối đa 2 dòng để không làm vỡ bố cục thẻ
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
@@ -581,6 +643,7 @@ private fun MockBankHeroBalanceCard(
                     }
                 }
                 isLoading -> {
+                    // Thông báo phụ cho biết ứng dụng đang kết nối tới máy chủ MockBank
                     Text(
                         text = "Đang kết nối máy chủ MockBank...",
                         style = MaterialTheme.typography.bodySmall,
@@ -590,6 +653,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
                 else -> {
+                    // Gợi ý người dùng chạm vào thẻ để mở trang kiểm tra và làm mới số dư
                     Text(
                         text = "Chạm vào thẻ để kiểm tra số dư MockBank",
                         style = MaterialTheme.typography.bodySmall,
@@ -602,17 +666,21 @@ private fun MockBankHeroBalanceCard(
 
             // Cảnh báo nhẹ nếu làm mới thất bại nhưng vẫn đang hiển thị số dư cũ
             if (hasSyncedBalance && !errorMessage.isNullOrBlank()) {
+                // Khoảng đệm nhỏ tách dòng cảnh báo lỗi khỏi dòng quy đổi Token
                 Spacer(modifier = Modifier.height(6.dp))
+                // Hàng cảnh báo gọn 1 dòng nhắc người dùng lần làm mới gần nhất bị lỗi
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    // Biểu tượng lỗi cỡ nhỏ 14dp
                     Icon(
                         imageVector = Icons.Rounded.ErrorOutline,
                         contentDescription = null,
                         tint = Color(0xFFFFD6D6),
                         modifier = Modifier.size(14.dp)
                     )
+                    // Hiển thị thông báo lỗi rút gọn trong 1 dòng
                     Text(
                         text = errorMessage,
                         style = MaterialTheme.typography.labelSmall,
@@ -623,6 +691,7 @@ private fun MockBankHeroBalanceCard(
                 }
             }
 
+            // Khoảng cách giữa phần số dư và khung thông tin tài khoản
             Spacer(modifier = Modifier.height(14.dp))
 
             // Khung thông tin STK & Chủ tài khoản
@@ -636,7 +705,9 @@ private fun MockBankHeroBalanceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                // Cột bên trái hiển thị số tài khoản đã che kín để đảm bảo riêng tư trên trang chủ
                 Column(modifier = Modifier.weight(1f)) {
+                    // Nhãn tiêu đề mục số tài khoản in hoa cỡ nhỏ
                     Text(
                         text = "SỐ TÀI KHOẢN",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -647,6 +718,7 @@ private fun MockBankHeroBalanceCard(
                         color = Color.White.copy(alpha = 0.76f)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
+                    // Che toàn bộ số tài khoản thành chuỗi "********" với khoảng giãn chữ rõ ràng
                     Text(
                         text = "********",
                         style = SpendlyTextStyles.moneySmall.copy(
@@ -659,6 +731,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
 
+                // Đường kẻ dọc mảnh phân chia giữa cột số tài khoản và cột chủ tài khoản
                 Box(
                     modifier = Modifier
                         .width(1.dp)
@@ -666,7 +739,9 @@ private fun MockBankHeroBalanceCard(
                         .background(Color.White.copy(alpha = 0.24f))
                 )
 
+                // Cột bên phải hiển thị tên chủ tài khoản MockBank đang liên kết
                 Column(modifier = Modifier.weight(1f)) {
+                    // Nhãn tiêu đề mục chủ tài khoản in hoa cỡ nhỏ
                     Text(
                         text = "CHỦ TÀI KHOẢN",
                         style = MaterialTheme.typography.labelSmall.copy(
@@ -677,6 +752,7 @@ private fun MockBankHeroBalanceCard(
                         color = Color.White.copy(alpha = 0.76f)
                     )
                     Spacer(modifier = Modifier.height(2.dp))
+                    // Hiển thị tên chủ tài khoản trên 1 dòng và cắt gọn nếu vượt chiều rộng
                     Text(
                         text = bankOwnerName,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -687,6 +763,7 @@ private fun MockBankHeroBalanceCard(
                 }
             }
 
+            // Khoảng cách giữa khung thông tin tài khoản và nút thao tác bên dưới
             Spacer(modifier = Modifier.height(12.dp))
 
             // Nút thao tác: Quản lý / Nạp thẻ
@@ -696,11 +773,13 @@ private fun MockBankHeroBalanceCard(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.24f))
                     .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                    // Gọi callback onManageClicked để mở màn hình quản lý và nạp tiền MockBank
                     .clickable(role = Role.Button, onClick = onManageClicked)
                     .padding(horizontal = 14.dp, vertical = 11.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Biểu tượng thẻ nạp minh họa cho tính năng quản lý/nạp thẻ
                 Icon(
                     imageVector = Icons.Rounded.AddCard,
                     contentDescription = "Quản lý và nạp thẻ MockBank",
@@ -708,6 +787,7 @@ private fun MockBankHeroBalanceCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // Nhãn chính in đậm của nút "Quản lý / Nạp thẻ"
                 Text(
                     text = "Quản lý / Nạp thẻ",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -716,6 +796,7 @@ private fun MockBankHeroBalanceCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(4.dp))
+                // Mũi tên hướng phải gợi ý nút sẽ điều hướng sang màn hình quản lý chi tiết
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
@@ -725,15 +806,18 @@ private fun MockBankHeroBalanceCard(
             }
         } else {
             // Trạng thái chưa liên kết tài khoản MockBank
+            // Hàng đầu gồm biểu tượng + tên MockBank bên trái và huy hiệu "Chưa liên kết" bên phải
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Cụm biểu tượng ngân hàng và nhãn "Tài khoản MockBank"
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    // Khung tròn nền trắng bán trong suốt bọc biểu tượng ngân hàng
                     Box(
                         modifier = Modifier
                             .size(28.dp)
@@ -742,6 +826,7 @@ private fun MockBankHeroBalanceCard(
                             .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
+                        // Biểu tượng ngân hàng cỡ 15dp
                         Icon(
                             imageVector = Icons.Rounded.AccountBalance,
                             contentDescription = null,
@@ -749,6 +834,7 @@ private fun MockBankHeroBalanceCard(
                             modifier = Modifier.size(15.dp)
                         )
                     }
+                    // Nhãn tên dịch vụ tài khoản MockBank
                     Text(
                         text = "Tài khoản MockBank",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -756,6 +842,7 @@ private fun MockBankHeroBalanceCard(
                     )
                 }
 
+                // Huy hiệu dạng viên thuốc báo trạng thái chưa liên kết tài khoản
                 Box(
                     modifier = Modifier
                         .clip(Pill)
@@ -763,6 +850,7 @@ private fun MockBankHeroBalanceCard(
                         .border(1.dp, Color.White.copy(alpha = 0.25f), Pill)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
+                    // Nhãn trạng thái "Chưa liên kết" nằm trong huy hiệu
                     Text(
                         text = "Chưa liên kết",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -773,6 +861,7 @@ private fun MockBankHeroBalanceCard(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            // Tiêu đề nổi bật thông báo người dùng chưa kết nối ngân hàng
             Text(
                 text = "Chưa liên kết ngân hàng",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
@@ -781,6 +870,7 @@ private fun MockBankHeroBalanceCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            // Mô tả ngắn giải thích các tiện ích có được sau khi liên kết MockBank
             Text(
                 text = "Liên kết tài khoản MockBank để hiển thị số dư thực tế, nạp thử Token và thanh toán QR nhanh trên Spendly.",
                 style = MaterialTheme.typography.bodySmall,
@@ -796,11 +886,13 @@ private fun MockBankHeroBalanceCard(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Color.White.copy(alpha = 0.24f))
                     .border(1.dp, Color.White.copy(alpha = 0.40f), RoundedCornerShape(14.dp))
+                    // Chạm nút gọi onManageClicked để mở màn hình thiết lập liên kết MockBank
                     .clickable(role = Role.Button, onClick = onManageClicked)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Biểu tượng mắt xích biểu thị thao tác liên kết tài khoản
                 Icon(
                     imageVector = Icons.Rounded.Link,
                     contentDescription = null,
@@ -808,12 +900,14 @@ private fun MockBankHeroBalanceCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // Nhãn nút kêu gọi hành động liên kết tài khoản MockBank
                 Text(
                     text = "Liên kết tài khoản MockBank",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.width(4.dp))
+                // Mũi tên hướng phải chỉ ra nút sẽ chuyển sang màn hình liên kết
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
@@ -839,9 +933,13 @@ private fun HomeQuickActionsGrid(
     onReportsClicked: () -> Unit
 ) {
     // Lấy bảng màu theme hiện tại và xác định hàng nào chứa nút đang phóng to để nâng zIndex
+    // Đọc bộ màu tùy biến Spendly theo giao diện sáng/tối hiện tại
     val colors = MaterialTheme.spendlyColors
+    // Cờ báo hiệu hiện có ít nhất một ô chức năng đang thực hiện hiệu ứng nhấn mở
     val isAnyLaunching = launchingTileId != null
+    // Kiểm tra hàng 1 có chứa ô đang phóng to ("expense" hoặc "income") hay không
     val row1Launching = launchingTileId == "expense" || launchingTileId == "income"
+    // Kiểm tra hàng 2 có chứa ô đang phóng to ("settlement" hoặc "reports") hay không
     val row2Launching = launchingTileId == "settlement" || launchingTileId == "reports"
 
     // Cột chứa tiêu đề mục và 2 hàng ô chức năng kính mờ dạng lưới 2x2
@@ -849,11 +947,13 @@ private fun HomeQuickActionsGrid(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Tiêu đề nhóm chức năng tự mờ nhẹ tối đa 42% trên GPU khi người dùng bấm mở một ô
         Text(
             text = "Chức năng chính",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = colors.textPrimary,
             modifier = Modifier.graphicsLayer {
+                // Giảm alpha tỷ lệ theo tiến độ mở ô chức năng
                 alpha = 1f - launchProgressProvider() * 0.42f
             }
         )
@@ -862,9 +962,11 @@ private fun HomeQuickActionsGrid(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Nâng zIndex hàng 1 lên 10f khi chứa ô đang phóng to để không bị hàng 2 đè lên
                 .zIndex(if (row1Launching) 10f else 0f),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Ô chức năng 1 (trên-trái): mở luồng thêm khoản chi mới với tông màu san hô
             QuickActionGlassTile(
                 title = "Thêm chi",
                 subtitle = "Ghi khoản chi mới",
@@ -878,6 +980,7 @@ private fun HomeQuickActionsGrid(
                 onClick = onAddExpenseClicked,
                 modifier = Modifier.weight(1f)
             )
+            // Ô chức năng 2 (trên-phải): mở luồng nạp tiền vào quỹ với tông màu bạc hà
             QuickActionGlassTile(
                 title = "Nạp thu",
                 subtitle = "Nạp tiền vào quỹ",
@@ -897,9 +1000,11 @@ private fun HomeQuickActionsGrid(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Nâng zIndex hàng 2 lên 10f khi chứa ô đang phóng to để nổi lên trên hàng 1
                 .zIndex(if (row2Launching) 10f else 0f),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            // Ô chức năng 3 (dưới-trái): mở màn hình đối soát công nợ với tông màu oải hương đậm
             QuickActionGlassTile(
                 title = "Đối soát",
                 subtitle = "Công nợ & thanh toán",
@@ -913,6 +1018,7 @@ private fun HomeQuickActionsGrid(
                 onClick = onSettlementClicked,
                 modifier = Modifier.weight(1f)
             )
+            // Ô chức năng 4 (dưới-phải): mở màn hình báo cáo biểu đồ thu chi với tông màu xanh da trời
             QuickActionGlassTile(
                 title = "Báo cáo",
                 subtitle = "Biểu đồ thu chi",
@@ -951,23 +1057,32 @@ private fun QuickActionGlassTile(
     // Đọc màu theme và áp dụng biến đổi phóng to + bóng đổ mềm hoàn toàn ở pha Draw/Layer
     val colors = MaterialTheme.spendlyColors
 
+    // Khung bọc ngoài xử lý nâng lớp zIndex, vẽ bóng đổ mềm bằng drawBehind và biến đổi phóng to/làm mờ bằng graphicsLayer
     Box(
         modifier = modifier
+            // Đưa ô đang phóng to lên lớp cao nhất (zIndex = 12f) để không bị ô kế bên che khuất
             .zIndex(if (isLaunching) 12f else 0f)
             .drawBehind {
                 // Vẽ quầng bóng đổ mềm phía dưới thẻ khi nút đang phóng to nổi lên
                 if (isLaunching) {
+                    // Đọc tiến độ hoạt ảnh trực tiếp trong pha Draw mà không gây Recomposition
                     val p = launchProgressProvider()
+                    // Chỉ vẽ bóng khi tiến độ đủ lớn để tránh thao tác vẽ thừa lúc nghỉ
                     if (p > 0.01f) {
+                        // Quy đổi bán kính bo góc cơ sở 20dp sang pixel thực
                         val corner = 20.dp.toPx()
+                        // Độ lan rộng của viền bóng tăng tuyến tính tối đa 6dp theo tiến độ p
                         val spread = 6.dp.toPx() * p
+                        // Độ đẩy bóng xuống dưới tối đa 12dp tạo cảm giác thẻ nhấc cao khỏi nền
                         val offsetY = 12.dp.toPx() * p
+                        // Lớp bóng tối màu tím đậm lan rộng tạo chiều sâu nổi khối cho thẻ
                         drawRoundRect(
                             color = Color(0xFF140D26).copy(alpha = 0.22f * p),
                             topLeft = Offset(-spread, offsetY - spread * 0.3f),
                             size = Size(size.width + spread * 2f, size.height + spread * 1.4f),
                             cornerRadius = CornerRadius(corner + spread, corner + spread)
                         )
+                        // Lớp quầng sáng mềm theo màu nhấn iconTint tăng cảm giác phản xạ màu kính
                         drawRoundRect(
                             color = iconTint.copy(alpha = 0.18f * p),
                             topLeft = Offset(-spread * 0.5f, offsetY * 0.6f),
@@ -978,40 +1093,59 @@ private fun QuickActionGlassTile(
                 }
             }
             .graphicsLayer {
+                // Đọc tiến độ hoạt ảnh trực tiếp trên GPU Layer
                 val p = launchProgressProvider()
+                // Phân nhánh biến đổi hình học theo 3 trạng thái: đang mở, bị làm mờ, hoặc bình thường
                 when {
                     isLaunching -> {
+                        // Phóng to ô đang bấm thêm tối đa 10% theo tiến độ p
                         val s = 1f + p * 0.10f
+                        // Áp dụng tỷ lệ phóng to theo trục ngang X
                         scaleX = s
+                        // Áp dụng tỷ lệ phóng to theo trục dọc Y
                         scaleY = s
+                        // Nhấc nhẹ ô lên trên tối đa 8dp tạo hiệu ứng bật nổi về phía mắt nhìn
                         translationY = -p * 8.dp.toPx()
+                        // Giữ nguyên độ rõ nét 100% cho ô đang được nhấn mở
                         alpha = 1f
                     }
                     isDimmed -> {
+                        // Thu nhỏ nhẹ các ô còn lại tối đa 4% để nhường tâm điểm cho ô đang chọn
                         val s = 1f - p * 0.04f
+                        // Áp dụng tỷ lệ thu nhỏ theo trục X
                         scaleX = s
+                        // Áp dụng tỷ lệ thu nhỏ theo trục Y
                         scaleY = s
+                        // Giữ nguyên vị trí trục dọc cho các ô bị làm mờ
                         translationY = 0f
+                        // Làm mờ dần các ô còn lại tối đa 45%
                         alpha = 1f - p * 0.45f
                     }
                     else -> {
+                        // Khôi phục tỷ lệ trục X về mặc định khi ở trạng thái nghỉ
                         scaleX = 1f
+                        // Khôi phục tỷ lệ trục Y về mặc định
                         scaleY = 1f
+                        // Đưa dịch chuyển trục dọc về 0
                         translationY = 0f
+                        // Hiển thị rõ hoàn toàn 100%
                         alpha = 1f
                     }
                 }
             }
     ) {
+        // Thẻ kính mờ bo góc CardMedium, nhận thao tác chạm kèm hiệu ứng ripple mặc định để gọi onClick
         GlassCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(CardMedium)
+                // Bắt sự kiện chạm nút và kích hoạt luồng hiệu ứng mở chức năng
                 .clickable(role = Role.Button, onClick = onClick),
             hazeState = hazeState,
             shape = CardMedium,
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 24.dp)
         ) {
+            // Bố cục cột căn giữa toàn bộ biểu tượng và nhóm chữ bên trong ô chức năng
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -1022,9 +1156,13 @@ private fun QuickActionGlassTile(
                     modifier = Modifier
                         .size(64.dp)
                         .graphicsLayer {
+                            // Nếu ô đang mở, tiếp tục phóng to thêm biểu tượng bên trong tối đa 10% tạo chiều sâu hai tầng
                             if (isLaunching) {
+                                // Tính hệ số phóng to phụ cho riêng hộp biểu tượng
                                 val s = 1f + launchProgressProvider() * 0.10f
+                                // Phóng to hộp biểu tượng theo trục X
                                 scaleX = s
+                                // Phóng to hộp biểu tượng theo trục Y
                                 scaleY = s
                             }
                         }
@@ -1032,6 +1170,7 @@ private fun QuickActionGlassTile(
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
+                    // Biểu tượng vector chức năng cỡ 32dp tô bằng màu nhấn iconTint
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
@@ -1044,6 +1183,7 @@ private fun QuickActionGlassTile(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    // Tiêu đề tên chức năng in đậm cỡ 16sp căn giữa trong 1 dòng
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall.copy(
@@ -1055,6 +1195,7 @@ private fun QuickActionGlassTile(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // Dòng mô tả phụ cỡ 12sp màu chữ dịu giải thích ngắn gọn chức năng
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(

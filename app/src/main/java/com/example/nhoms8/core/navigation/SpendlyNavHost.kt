@@ -1525,24 +1525,34 @@ fun SpendlyNavHost(
 
                 // ==================== LEGACY & FULL-VIEW ROUTES ====================
 
+                // Tuyến màn hình Lịch sử giao dịch mở bằng hiệu ứng lật trang 3D
                 pageFlipComposable(SpendlyRoutes.HISTORY) {
+                    // Xác định có đang sử dụng nhóm dữ liệu thật (live) hay dữ liệu mẫu dự phòng (legacy)
                     val hasLiveGroup = !activeGroupId.isNullOrBlank() && activeGroupDetail.group != null
+                    // Ghép nhãn tháng/năm hiện tại (ví dụ: "Tháng 11/2026") làm mốc mặc định cho bộ lọc
                     val currentMonthYear = "${currentMonthLabel()}/${currentYear()}"
+                    // Xây dựng danh sách cặp (mã thành viên -> tên hiển thị) phục vụ bộ lọc thành viên
                     val availableMembers = if (hasLiveGroup) {
+                        // Lấy trực tiếp danh sách thành viên từ nhóm dữ liệu thật đang mở
                         activeGroupDetail.members.map { it.userId to it.displayName }
                     } else {
+                        // Dự phòng lấy danh sách thành viên từ trạng thái legacy khi chưa có nhóm thật
                         spendTogetherUiState.members.map { it.id to it.name }
                     }
+                    // Trích xuất danh sách các tháng có phát sinh thu hoặc chi để hiển thị trong bộ lọc tháng
                     val availableMonths = SpendlyAnalyticsHelpers.extractAvailableMonths(
                         expenses = activeGroupDetail.expenses,
                         incomes = activeGroupDetail.incomes,
                         currentMonthYearLabel = currentMonthYear
                     )
+                    // Ghi nhớ danh sách toàn bộ nhãn danh mục chi tiêu cộng thêm mục "Thu quỹ" cho bộ lọc
                     val availableCategories = remember {
                         SpendlyCategory.entries.map { it.label } + "Thu quỹ"
                     }
 
+                    // Lọc và gom nhóm danh sách giao dịch hiển thị theo từ khóa, phạm vi, thành viên, danh mục và tháng
                     val displayGroups = if (hasLiveGroup) {
+                        // Áp dụng bộ lọc trên các khoản chi và khoản thu thật của nhóm hiện tại
                         SpendlyAnalyticsHelpers.filterHistoryTransactions(
                             expenses = activeGroupDetail.expenses,
                             incomes = activeGroupDetail.incomes,
@@ -1555,9 +1565,11 @@ fun SpendlyNavHost(
                             selectedMonthLabel = historySelectedMonthLabel
                         )
                     } else {
+                        // Quy đổi mã thành viên đang chọn sang tên hiển thị để so khớp với dữ liệu legacy
                         val selectedMemberName = historySelectedMemberId?.let { id ->
                             availableMembers.firstOrNull { it.first == id }?.second ?: id
                         }
+                        // Áp dụng bộ lọc tương ứng trên các nhóm lịch sử mẫu (legacy)
                         SpendlyAnalyticsHelpers.filterLegacyHistoryGroups(
                             groups = spendTogetherUiState.historyGroups,
                             currentUserName = currentUser.fullName.ifBlank { spendTogetherUiState.userProfile.name }.ifBlank { "Thành viên" },
@@ -1570,48 +1582,69 @@ fun SpendlyNavHost(
                         )
                     }
 
+                    // Tính tổng số giao dịch đang hoạt động để hiển thị ở phần thống kê đầu màn hình
                     val totalCount = if (hasLiveGroup) {
+                        // Đếm tổng số khoản chi và khoản thu có trạng thái ACTIVE trong nhóm thật
                         activeGroupDetail.expenses.count { it.status == RecordStatus.ACTIVE } +
                             activeGroupDetail.incomes.count { it.status == RecordStatus.ACTIVE }
                     } else {
+                        // Dự phòng lấy số lượng giao dịch gần đây từ trạng thái legacy
                         spendTogetherUiState.recentTransactions.size
                     }
 
+                    // Dựng màn hình Lịch sử giao dịch kèm dữ liệu đã lọc và các callback tương tác bộ lọc/điều hướng
                     TransactionHistoryScreen(
                         totalTransactionsCount = totalCount,
                         monthText = currentMonthYear,
                         transactionGroups = displayGroups,
                         searchQuery = historySearchQuery,
+                        // Cập nhật từ khóa tìm kiếm giao dịch
                         onSearchQueryChange = { historySearchQuery = it },
                         selectedScope = historySelectedScope,
+                        // Cập nhật phạm vi lọc giao dịch (Nhóm / Cá nhân)
                         onScopeSelected = { historySelectedScope = it },
                         availableMembers = availableMembers,
                         selectedMemberId = historySelectedMemberId,
+                        // Cập nhật thành viên đang lọc
                         onMemberSelected = { historySelectedMemberId = it },
                         availableCategories = availableCategories,
                         selectedCategoryLabel = historySelectedCategoryLabel,
+                        // Cập nhật danh mục giao dịch đang lọc
                         onCategorySelected = { historySelectedCategoryLabel = it },
                         availableMonths = availableMonths,
                         selectedMonthLabel = historySelectedMonthLabel,
+                        // Cập nhật tháng đang lọc
                         onMonthSelected = { historySelectedMonthLabel = it },
+                        // Đặt lại toàn bộ bộ lọc tìm kiếm và đồng bộ xóa bộ lọc về ViewModel legacy
                         onClearFilterClicked = {
+                            // Xóa từ khóa tìm kiếm hiện tại
                             historySearchQuery = ""
+                            // Đưa phạm vi lọc về mặc định toàn "Nhóm"
                             historySelectedScope = "Nhóm"
+                            // Bỏ lọc theo thành viên
                             historySelectedMemberId = null
+                            // Bỏ lọc theo danh mục
                             historySelectedCategoryLabel = null
+                            // Bỏ lọc theo tháng
                             historySelectedMonthLabel = null
+                            // Gọi xóa bộ lọc trên ViewModel legacy cho đồng bộ
                             spendTogetherViewModel.onClearFilter()
                         },
+                        // Xử lý khi người dùng nhấn chọn một dòng giao dịch trong danh sách
                         onTransactionClicked = { tx ->
+                            // Lấy mã nhóm hiện tại đang xem
                             val liveGroupId = activeGroupDetail.group?.groupId
+                            // Tìm khoản chi thật khớp mã giao dịch nếu đang hiển thị nhóm live
                             val matchedExpense = if (hasLiveGroup && !liveGroupId.isNullOrBlank()) {
                                 activeGroupDetail.expenses.firstOrNull { it.expenseId == tx.id }
                             } else {
                                 null
                             }
+                            // Nếu tìm thấy khoản chi thật thì mở màn hình chi tiết khoản chi
                             if (matchedExpense != null && !liveGroupId.isNullOrBlank()) {
                                 navController.navigate(SpendlyRoutes.expenseDetail(liveGroupId, matchedExpense.expenseId))
                             } else {
+                                // Với khoản thu hoặc dữ liệu mẫu, hiện thông báo Toast tóm tắt nhanh giao dịch
                                 Toast.makeText(
                                     context,
                                     "Giao dịch: ${tx.title} (${tx.amountFormatted})",
@@ -1619,72 +1652,89 @@ fun SpendlyNavHost(
                                 ).show()
                             }
                         },
+                        // Điều hướng sang tab tương ứng khi người dùng chọn mục trên thanh điều hướng đáy
                         onNavTabSelected = { tab ->
                             handleLegacyTabNavigation(tab, navController, ::navigateToTopLevelTab)
                         },
+                        // Quay lại màn hình trước đó trên ngăn xếp điều hướng
                         onBackClicked = {
                             navController.popBackStack()
                         }
                     )
                 }
 
+                // Tuyến màn hình Báo cáo tài chính mở bằng hiệu ứng lật trang 3D
                 pageFlipComposable(SpendlyRoutes.REPORTS) {
+                    // Xác định đang lấy số liệu báo cáo từ nhóm dữ liệu thật hay trạng thái dự phòng legacy
                     val hasLiveGroup = !activeGroupId.isNullOrBlank() && activeGroupDetail.group != null
+                    // Tạo chuỗi tháng/năm hiện tại để đảm bảo luôn có mặt trong danh sách tháng lọc
                     val currentMonthYear = "${currentMonthLabel()}/${currentYear()}"
+                    // Lấy tên nhóm để hiển thị ở phần phụ đề phân tích
                     val reportGroupName = if (hasLiveGroup) {
                         activeGroupDetail.group?.name.orEmpty()
                     } else {
                         spendTogetherUiState.activeGroupName
                     }
+                    // Định dạng ngắn gọn tổng tiền thu quỹ cho thẻ tóm tắt
                     val totalIncomeText = if (hasLiveGroup) {
                         FintechAlgorithm.formatShortVnd(activeGroupDetail.totalIncome)
                     } else {
                         spendTogetherUiState.budget.depositedAmountFormatted.replace(" đ", "")
                     }
+                    // Định dạng ngắn gọn tổng tiền đã chi cho thẻ tóm tắt
                     val totalExpenseText = if (hasLiveGroup) {
                         FintechAlgorithm.formatShortVnd(activeGroupDetail.totalExpense)
                     } else {
                         spendTogetherUiState.budget.spentAmountFormatted.replace(" đ", "")
                     }
+                    // Định dạng ngắn gọn số dư quỹ kèm dấu âm/dương
                     val totalBalanceText = if (hasLiveGroup) {
                         formatCompactSignedVnd(activeGroupDetail.groupBalance)
                     } else {
                         spendTogetherUiState.budget.totalBalanceFormatted.replace(" đ", "")
                     }
+                    // Định dạng đầy đủ tổng chi tiêu bằng VND để hiển thị nổi bật trên biểu đồ tròn
                     val totalSpentFormatted = if (hasLiveGroup) {
                         FintechAlgorithm.formatVnd(activeGroupDetail.totalExpense)
                     } else {
                         spendTogetherUiState.totalSpentFormatted
                     }
+                    // Xây dựng dữ liệu phân bổ chi tiêu theo danh mục cho biểu đồ tròn
                     val categoryItems = if (hasLiveGroup) {
                         buildCategoryReportItems(activeGroupDetail)
                     } else {
                         spendTogetherUiState.categoryReportItems
                     }
+                    // Xây dựng dữ liệu mức chi theo từng thành viên cho biểu đồ cột
                     val memberItems = if (hasLiveGroup) {
                         buildMemberReportItems(activeGroupDetail)
                     } else {
                         spendTogetherUiState.memberReportItems
                     }
+                    // Tạo ghi chú tóm tắt thành viên chi tiêu nhiều nhất trong nhóm
                     val topSpenderNote = if (hasLiveGroup) {
                         buildHighestSpenderNote(memberItems)
                     } else {
                         spendTogetherUiState.highestSpenderNote
                     }
 
+                    // Trích xuất danh sách các tháng có dữ liệu thu/chi phục vụ chuyển kỳ báo cáo
                     val availableMonths = SpendlyAnalyticsHelpers.extractAvailableMonths(
                         expenses = activeGroupDetail.expenses,
                         incomes = activeGroupDetail.incomes,
                         currentMonthYearLabel = currentMonthYear
                     )
+                    // Tính chuỗi điểm xu hướng chi tiêu qua các tháng cho biểu đồ xu hướng
                     val monthlyTrendPoints = SpendlyAnalyticsHelpers.computeMonthlyTrendPoints(
                         expenses = activeGroupDetail.expenses
                     )
+                    // Tính tỷ lệ phần trăm tăng/giảm chi tiêu của tháng đang chọn so với tháng trước đó
                     val monthComparisonPercent = SpendlyAnalyticsHelpers.computeMonthOverMonthPercent(
                         expenses = activeGroupDetail.expenses,
                         targetMonthLabel = reportActiveMonthLabel
                     )
 
+                    // Dựng màn hình Báo cáo tài chính với đầy đủ tổng quan, phân bổ danh mục/thành viên và xu hướng tháng
                     FinancialReportScreen(
                         groupTitle = "Báo cáo",
                         groupSubtitle = "Phân tích $reportGroupName",
@@ -1699,19 +1749,25 @@ fun SpendlyNavHost(
                         monthComparisonPercent = monthComparisonPercent,
                         activeMonthLabel = reportActiveMonthLabel,
                         availableMonths = availableMonths,
+                        // Cập nhật tháng báo cáo đang chọn khi người dùng đổi bộ lọc kỳ thống kê
                         onMonthSelected = { selectedMonth ->
                             reportActiveMonthLabel = selectedMonth
                         },
+                        // Quay lại màn hình trước đó trên ngăn xếp điều hướng
                         onBackClicked = {
                             navController.popBackStack()
                         },
+                        // Callback xuất báo cáo (chờ mở rộng ở phiên bản sau)
                         onExportReportClicked = {},
+                        // Hiển thị Toast gợi ý chọn tháng báo cáo
                         onFilterMonthClicked = {
                             Toast.makeText(context, "Chọn tháng báo cáo", Toast.LENGTH_SHORT).show()
                         },
+                        // Hiển thị Toast mô tả chức năng so sánh chi tiêu với tháng trước
                         onCompareMonthClicked = {
                             Toast.makeText(context, "So sánh chi tiêu với tháng trước", Toast.LENGTH_SHORT).show()
                         },
+                        // Điều hướng sang tab tương ứng khi người dùng bấm thanh điều hướng đáy
                         onNavTabSelected = { tab ->
                             handleLegacyTabNavigation(tab, navController, ::navigateToTopLevelTab)
                         }
@@ -2113,7 +2169,11 @@ private fun buildHomeRecentTransactions(detail: GroupDetailUiState): List<Recent
         .map { it.recentTransaction }
 }
 
+/**
+ * Chuyển đổi dữ liệu phân bổ chi tiêu theo danh mục của nhóm thành danh sách lát cắt biểu đồ tròn kèm tỷ lệ phần trăm, góc quét và màu sắc.
+ */
 private fun buildCategoryReportItems(detail: GroupDetailUiState): List<CategoryReportItem> {
+    // Bảng màu luân phiên dùng để tô các lát cắt danh mục trên biểu đồ tròn
     val palette = listOf(
         SpendlyLavenderDeep,
         SpendlyMintDeep,
@@ -2125,31 +2185,54 @@ private fun buildCategoryReportItems(detail: GroupDetailUiState): List<CategoryR
         SpendlyMint,
         Color(0xFF7B6F99)
     )
+    // Duyệt từng danh mục chi tiêu kèm chỉ số để tạo đối tượng CategoryReportItem tương ứng
     return detail.categoryBreakdown.mapIndexed { index, item ->
+        // Quy đổi tỷ trọng [0..1] sang phần trăm [0..100]
         val pct = item.ratio * 100f
+        // Đóng gói thông tin hiển thị và góc vẽ của từng danh mục trên biểu đồ
         CategoryReportItem(
+            // Ánh xạ sang enum danh mục tương thích với màn hình báo cáo
             category = item.category.toLegacyExpenseCategory(),
+            // Tên hiển thị tiếng Việt của danh mục
             categoryName = item.category.label,
+            // Tổng số tiền chi (VND) thuộc danh mục này
             amount = item.totalAmount,
+            // Số tiền định dạng rút gọn hiển thị cạnh chú thích danh mục
             amountFormatted = FintechAlgorithm.formatShortVnd(item.totalAmount),
+            // Tỷ lệ phần trăm chi tiêu của danh mục
             percentage = pct,
+            // Tính góc quét trên đường tròn 360° (mỗi 1% tương ứng 3.6°)
             sweepAngle = pct * 3.6f,
+            // Lấy màu xoay vòng theo chỉ số trong bảng màu palette
             color = palette[index % palette.size]
         )
     }
 }
 
+/**
+ * Tổng hợp mức chi tiêu của từng thành viên trong nhóm và chuẩn hóa tỷ lệ chiều cao cột cho biểu đồ so sánh thành viên.
+ */
 private fun buildMemberReportItems(detail: GroupDetailUiState): List<MemberReportItem> {
+    // Lọc lấy các khoản chi còn hiệu lực (ACTIVE), bỏ qua khoản đã xóa hoặc hủy
     val activeExpenses = detail.expenses.filter { it.status == RecordStatus.ACTIVE }
+    // Gom nhóm và cộng tổng số tiền đã chi trả theo từng mã thành viên
     val spendByMember = detail.members.associate { member ->
+        // Lọc các khoản chi do thành viên này trả rồi tính tổng tiền
         member.userId to activeExpenses.filter { it.payerId == member.userId }.sumOf { it.amount }
     }
+    // Tìm mức chi lớn nhất làm chuẩn tỷ lệ cột (mặc định 1L khi chưa có chi để tránh chia cho 0)
     val maxSpent = spendByMember.values.maxOrNull()?.takeIf { it > 0L } ?: 1L
+    // Ánh xạ từng thành viên sang đối tượng cột dữ liệu trên biểu đồ báo cáo
     return detail.members.map { member ->
+        // Lấy tổng số tiền đã chi của thành viên hiện tại (0L nếu chưa chi khoản nào)
         val spent = spendByMember[member.userId] ?: 0L
+        // Tính tỷ lệ chi tiêu so với người chi nhiều nhất
         val ratio = spent.toFloat() / maxSpent.toFloat()
+        // Chuẩn hóa chiều cao cột: giữ tối thiểu 8% khi bằng 0 và trong khoảng 18%..100% khi có chi để dễ quan sát
         val heightRatio = if (spent == 0L) 0.08f else ratio.coerceIn(0.18f, 1.0f)
+        // Tách lấy tên gọi cuối cùng để hiển thị gọn bên dưới chân cột biểu đồ
         val shortName = member.displayName.trim().split(" ").lastOrNull() ?: member.displayName
+        // Khởi tạo dữ liệu biểu đồ cột cho thành viên
         MemberReportItem(
             memberId = member.userId,
             memberName = member.displayName,
@@ -2161,8 +2244,13 @@ private fun buildMemberReportItems(detail: GroupDetailUiState): List<MemberRepor
     }
 }
 
+/**
+ * Tạo chuỗi ghi chú ngắn nêu tên thành viên chi tiêu nhiều nhất trong danh sách báo cáo thành viên.
+ */
 private fun buildHighestSpenderNote(memberItems: List<MemberReportItem>): String {
+    // Tìm phần tử thành viên có tổng mức chi tiêu lớn nhất
     val top = memberItems.maxByOrNull { it.amount }
+    // Nếu có thành viên chi lớn hơn 0 thì trả về ghi chú nổi bật, ngược lại báo chưa có khoản chi
     return if (top != null && top.amount > 0L) {
         "${top.memberName} chi nhiều nhất"
     } else {
@@ -2271,15 +2359,24 @@ private fun NavGraphBuilder.pageFlipComposable(
     arguments: List<NamedNavArgument> = emptyList(),
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit
 ) {
+    // Đăng ký điểm đến trong NavGraph với thời lượng fade phối hợp khớp nhịp hiệu ứng lật trang 3D
     composable(
+        // Đường dẫn định danh của màn hình đích
         route = route,
+        // Danh sách tham số tuyến đường (nếu có)
         arguments = arguments,
+        // Hiện nhanh trong 80ms khi vào để hiển thị rõ ngay chuyển động lật trang 3D
         enterTransition = { fadeIn(animationSpec = tween(durationMillis = 80)) },
+        // Mờ dần trong 360ms khi màn hình mới chồng lên phía trên
         exitTransition = { fadeOut(animationSpec = tween(durationMillis = 360)) },
+        // Hiện nhanh trong 80ms khi màn hình bên trên quay lui (Back)
         popEnterTransition = { fadeIn(animationSpec = tween(durationMillis = 80)) },
+        // Giữ màn hình tồn tại đủ 420ms khớp trọn thời lượng lật đóng trang khi nhấn Back
         popExitTransition = { fadeOut(animationSpec = tween(durationMillis = 420)) }
     ) { backStackEntry ->
+        // Bọc toàn bộ giao diện điểm đến trong bề mặt lật trang 3D chạy thuần GPU
         PageFlipSurface {
+            // Render nội dung Composable của màn hình với thông tin backStackEntry
             content(backStackEntry)
         }
     }
@@ -2293,45 +2390,70 @@ private fun NavGraphBuilder.pageFlipComposable(
 private fun AnimatedContentScope.PageFlipSurface(
     content: @Composable () -> Unit
 ) {
+    // Đường cong giảm tốc mượt (bật mở nhanh đầu nhịp và hạ phẳng êm ở cuối nhịp)
     val pageFlipEasing = remember { CubicBezierEasing(0.20f, 0.90f, 0.30f, 1.0f) }
 
     // Tiến độ lật trang: 1f = gập mở sang phải (84°), 0f = nằm phẳng trên màn hình
+    // Gắn hoạt ảnh tiến độ vào transition của AnimatedContentScope để tự đảo chiều mượt khi vào/thoát
     val flipProgressState = transition.animateFloat(
+        // Thời lượng 420ms kết hợp đường cong pageFlipEasing tạo cảm giác lật giấy tự nhiên
         transitionSpec = { tween(durationMillis = 420, easing = pageFlipEasing) },
+        // Nhãn định danh hoạt ảnh phục vụ kiểm tra trong công cụ Animation Preview
         label = "spendly_3d_page_flip"
     ) { state ->
+        // Ánh xạ trạng thái vào/hiển thị/thoát sang mốc tiến độ lật trang tương ứng
         when (state) {
+            // Trước khi vào màn hình: trang khởi đầu ở góc mở nghiêng tối đa (1f)
             EnterExitState.PreEnter -> 1f
+            // Khi đang hiển thị ổn định: trang nằm phẳng hoàn toàn trên màn hình (0f)
             EnterExitState.Visible -> 0f
+            // Khi rời màn hình (Back): trang gập lật ngược trở về góc 1f
             EnterExitState.PostExit -> 1f
         }
     }
 
+    // Khung toàn màn hình áp dụng biến đổi phối cảnh 3D trên GPU Layer và lớp bóng/ánh sáng giấy trên pha Draw
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
+                // Đọc giá trị tiến độ trực tiếp trên GPU Layer để tránh gây Recomposition mỗi khung hình
                 val p = flipProgressState.value
                 // Phối cảnh 3D chuẩn sách mở xoay quanh cạnh gáy trái (0f, 0.5f)
+                // Đặt khoảng cách camera phối cảnh theo mật độ điểm ảnh để độ méo 3D cân đối và tự nhiên
                 cameraDistance = 16f * density
+                // Neo tâm xoay vào chính giữa mép trái (x = 0%, y = 50%) mô phỏng gáy sách cố định
                 transformOrigin = TransformOrigin(0f, 0.5f)
+                // Xoay bề mặt quanh trục tung Y từ 0° (phẳng) đến 84° (lật nghiêng mạnh)
                 rotationY = p * 84f
+                // Dịch nhẹ trang sang phải tối đa 8% chiều rộng màn hình để tăng cảm giác trượt mở trong không gian 3D
                 translationX = p * size.width * 0.08f
+                // Tính hệ số thu nhẹ tối đa 4% khi trang đang nghiêng để nhấn mạnh chiều sâu phối cảnh
                 val s = 1f - p * 0.04f
+                // Áp dụng hệ số co nhẹ theo trục ngang X
                 scaleX = s
+                // Áp dụng hệ số co nhẹ theo trục dọc Y giữ đúng tỷ lệ trang
                 scaleY = s
+                // Giữ độ rõ 100% khi p <= 0.78f rồi làm mờ mượt trong 22% cuối (0.78f..1f) khi trang xoay sát cạnh
                 alpha = (1f - ((p - 0.78f).coerceAtLeast(0f) / 0.22f)).coerceIn(0f, 1f)
             }
             .drawWithContent {
+                // Vẽ toàn bộ nội dung giao diện màn hình trước khi phủ các lớp đổ bóng và phản sáng giấy
                 drawContent()
+                // Đọc tiến độ lật trực tiếp trong pha Draw để điều chỉnh độ đậm bóng tức thời theo góc xoay
                 val p = flipProgressState.value
+                // Chỉ vẽ bóng gáy và viền sáng khi trang đang nghiêng (p > 0.01f) nhằm tiết kiệm GPU lúc đứng yên
                 if (p > 0.01f) {
                     // Đổ bóng gáy sách phía bên trái khi trang đang nghiêng lật vào
+                    // Vẽ dải gradient tối từ mép trái (0f) lan tới 36% chiều rộng mô phỏng bóng sâu ở khe gáy sách
                     drawRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
+                                // Độ đậm bóng tối đa 32% ngay sát mép gáy bên trái
                                 Color(0xFF140D26).copy(alpha = 0.32f * p),
+                                // Vùng chuyển tiếp bóng dịu dần xuống 9% ở giữa dải bóng
                                 Color(0xFF140D26).copy(alpha = 0.09f * p),
+                                // Tan hoàn toàn vào trong suốt để không tạo vệt ranh giới cứng
                                 Color.Transparent
                             ),
                             startX = 0f,
@@ -2339,16 +2461,20 @@ private fun AnimatedContentScope.PageFlipSurface(
                         )
                     )
                     // Ánh sáng phản chiếu nhẹ dọc mép trang đang lật tạo cảm giác độ dày giấy
+                    // Phủ dải sáng trắng dịu từ 84% đến 100% chiều rộng mô phỏng ánh sáng hắt dọc mép phải mặt trang
                     drawRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
+                                // Bắt đầu trong suốt từ mốc 84% chiều rộng
                                 Color.Transparent,
+                                // Sáng nhẹ tối đa 16% độ mờ khi tiến sát mép phải của tờ giấy
                                 Color.White.copy(alpha = 0.16f * p)
                             ),
                             startX = size.width * 0.84f,
                             endX = size.width
                         )
                     )
+                    // Vẽ viền sáng sắc nét rộng 1.5dp dọc sát cạnh phải (alpha tối đa 45%) tạo hiệu ứng cạnh cắt dày của giấy
                     drawRect(
                         color = Color.White.copy(alpha = 0.45f * p),
                         topLeft = Offset(size.width - 1.5.dp.toPx(), 0f),
@@ -2357,6 +2483,7 @@ private fun AnimatedContentScope.PageFlipSurface(
                 }
             }
     ) {
+        // Hiển thị nội dung thực tế của màn hình bên trong bề mặt lật 3D
         content()
     }
 }

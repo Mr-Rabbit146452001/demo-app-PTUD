@@ -1,17 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Khai báo danh sách thư mục được phép cấp quyền chia sẻ content:// URI qua FileProvider -->
 <paths>
+    <!-- Thư mục bộ nhớ đệm lưu ảnh mã QR tạm thời để chia sẻ (context.cacheDir/qr_codes/) -->
     <cache-path
         name="shared_qr"
         path="qr_codes/" />
+    <!-- Thư mục bộ nhớ đệm lưu ảnh hóa đơn/biên lai tạm thời (context.cacheDir/receipts/) -->
     <cache-path
         name="receipt_cache"
         path="receipts/" />
+    <!-- Thư mục bộ nhớ đệm lưu file PDF báo cáo tài chính xuất ra trên Android 9 trở xuống (context.cacheDir/reports/) -->
     <cache-path
         name="report_pdfs"
         path="reports/" />
+    <!-- Thư mục bộ nhớ trong lưu trữ lâu dài ảnh biên lai/hóa đơn của ứng dụng (context.filesDir/receipts/) -->
     <files-path
         name="receipts"
         path="receipts/" />
+    <!-- Thư mục ảnh riêng trên bộ nhớ ngoài dùng lưu ảnh mã QR đã tải về (getExternalFilesDir/Pictures/) -->
     <external-files-path
         name="saved_qr"
         path="Pictures/" />

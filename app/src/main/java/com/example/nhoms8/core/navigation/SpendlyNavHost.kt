@@ -1674,13 +1674,7 @@ fun SpendlyNavHost(
                         onBackClicked = {
                             navController.popBackStack()
                         },
-                        onExportReportClicked = {
-                            Toast.makeText(
-                                context,
-                                "Đang xuất file báo cáo tài chính PDF...",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
+                        onExportReportClicked = {},
                         onFilterMonthClicked = {
                             Toast.makeText(context, "Chọn tháng báo cáo", Toast.LENGTH_SHORT).show()
                         },

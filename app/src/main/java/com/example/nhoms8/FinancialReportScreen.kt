@@ -2,9 +2,20 @@ package com.example.nhoms8
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,16 +54,17 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,6 +79,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,6 +93,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -94,8 +108,6 @@ import com.example.nhoms8.algorithm.FintechAlgorithm
 import com.example.nhoms8.core.designsystem.GlassCard
 import com.example.nhoms8.core.designsystem.GradientCard
 import com.example.nhoms8.core.designsystem.OrganicBackground
-import com.example.nhoms8.core.designsystem.SpendlyButton
-import com.example.nhoms8.core.designsystem.SpendlyButtonStyle
 import com.example.nhoms8.core.designsystem.spendlyGlassSurface
 import com.example.nhoms8.model.CategoryReportItem
 import com.example.nhoms8.model.MemberReportItem
@@ -111,6 +123,13 @@ import com.example.nhoms8.ui.theme.SpendlyTheme
 import com.example.nhoms8.ui.theme.spendlyColors
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -585,8 +604,11 @@ fun FinancialReportScreen(
         }
     }
 
-    // Hộp thoại xem trước báo cáo hỗ trợ sao chép tóm tắt hoặc chia sẻ qua Android share sheet
+    // Hộp thoại xem trước báo cáo hỗ trợ xuất file PDF A4 thật hoặc chia sẻ qua Android share sheet
     if (showExportDialog) {
+        val exportScope = rememberCoroutineScope()
+        var isExportingPdf by remember { mutableStateOf(false) }
+
         ExportReportPreviewDialog(
             groupTitle = groupTitle,
             groupSubtitle = groupSubtitle,
@@ -599,14 +621,48 @@ fun FinancialReportScreen(
             categories = resolvedCategories,
             members = resolvedMembers,
             highestSpenderNote = highestSpenderNote,
-            onCopyClicked = { summaryText ->
-                copyReportToClipboard(context, summaryText)
-                Toast.makeText(context, "Đã sao chép tóm tắt báo cáo!", Toast.LENGTH_SHORT).show()
+            isExportingPdf = isExportingPdf,
+            onExportPdfClicked = {
+                if (isExportingPdf) return@ExportReportPreviewDialog
+                exportScope.launch {
+                    isExportingPdf = true
+                    val exportResult = withContext(Dispatchers.IO) {
+                        exportFinancialReportToPdf(
+                            context = context,
+                            groupTitle = groupTitle,
+                            groupSubtitle = groupSubtitle,
+                            activeMonth = selectedMonth,
+                            totalIncomeText = totalIncomeText,
+                            totalExpenseText = totalExpenseText,
+                            totalBalanceText = totalBalanceText,
+                            totalSpentFormatted = totalSpentFormatted,
+                            comparisonText = comparisonText,
+                            categories = resolvedCategories,
+                            members = resolvedMembers,
+                            highestSpenderNote = highestSpenderNote
+                        )
+                    }
+                    isExportingPdf = false
+                    exportResult.onSuccess { exported ->
+                        Toast.makeText(
+                            context,
+                            "Đã xuất PDF: ${exported.displayLocation}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openExportedPdf(context, exported.uri)
+                    }.onFailure { err ->
+                        Toast.makeText(
+                            context,
+                            "Xuất file PDF thất bại: ${err.message ?: "Không xác định"}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             },
             onShareClicked = { summaryText ->
                 shareReportViaAndroidSheet(context, selectedMonth, summaryText)
             },
-            onDismiss = { showExportDialog = false }
+            onDismiss = { if (!isExportingPdf) showExportDialog = false }
         )
     }
 }
@@ -1674,7 +1730,7 @@ private fun MemberBarColumn(
 
 /**
  * Hiển thị hộp thoại xem trước báo cáo tài chính (tổng thu/chi/số dư, xu hướng, phân bổ danh mục
- * và chi tiêu theo thành viên) cùng hai nút Sao chép và Chia sẻ.
+ * và chi tiêu theo thành viên) cùng hai nút Xuất file PDF và Chia sẻ.
  */
 @Composable
 private fun ExportReportPreviewDialog(
@@ -1689,11 +1745,12 @@ private fun ExportReportPreviewDialog(
     categories: List<CategoryReportItem>,
     members: List<MemberReportItem>,
     highestSpenderNote: String,
-    onCopyClicked: (String) -> Unit,
+    isExportingPdf: Boolean,
+    onExportPdfClicked: () -> Unit,
     onShareClicked: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Lấy bảng màu và ghi nhớ chuỗi báo cáo văn bản thuần để dùng khi sao chép hoặc chia sẻ
+    // Lấy bảng màu và ghi nhớ chuỗi báo cáo văn bản thuần để dùng khi chia sẻ
     val colors = MaterialTheme.spendlyColors
 
     val summaryText = remember(
@@ -1724,7 +1781,7 @@ private fun ExportReportPreviewDialog(
         )
     }
 
-    // Hộp thoại xem trước báo cáo chi tiết cùng hai nút Sao chép và Chia sẻ
+    // Hộp thoại xem trước báo cáo chi tiết cùng hai nút Xuất file PDF và Chia sẻ
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated,
@@ -1805,31 +1862,101 @@ private fun ExportReportPreviewDialog(
                     }
                 }
 
-                // Hàng nút hành động Sao chép vào bộ nhớ tạm và Chia sẻ ra ứng dụng khác
+                // Hàng nút hành động Xuất file PDF (A4) và Chia sẻ ra ứng dụng khác
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SpendlyButton(
-                        text = "Sao chép",
-                        onClick = { onCopyClicked(summaryText) },
-                        modifier = Modifier.weight(1f),
-                        height = 44.dp,
-                        style = SpendlyButtonStyle.OUTLINED,
-                        leadingIcon = Icons.Rounded.ContentCopy
-                    )
-                    SpendlyButton(
-                        text = "Chia sẻ",
-                        onClick = { onShareClicked(summaryText) },
-                        modifier = Modifier.weight(1f),
-                        height = 44.dp,
-                        leadingIcon = Icons.Rounded.Share
-                    )
+                    // Nút viên thuốc viền tím xuất file PDF gọn để không bị cắt chữ trên màn hình nhỏ
+                    Row(
+                        modifier = Modifier
+                            .weight(1.22f)
+                            .height(44.dp)
+                            .clip(SpendlyShapeTokens.Pill)
+                            .background(
+                                color = colors.lavenderContainer.copy(alpha = if (colors.isDark) 0.25f else 0.45f),
+                                shape = SpendlyShapeTokens.Pill
+                            )
+                            .border(
+                                width = 1.25.dp,
+                                color = colors.primaryLavender.copy(alpha = 0.65f),
+                                shape = SpendlyShapeTokens.Pill
+                            )
+                            .clickable(
+                                enabled = !isExportingPdf,
+                                role = Role.Button,
+                                onClick = onExportPdfClicked
+                            )
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        if (isExportingPdf) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = colors.onLavenderContainer,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.PictureAsPdf,
+                                contentDescription = "Xuất file PDF",
+                                tint = colors.onLavenderContainer,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isExportingPdf) "Đang xuất..." else "Xuất file PDF",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                            color = colors.onLavenderContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Nút chính chia sẻ nội dung báo cáo qua bảng chọn hệ thống Android
+                    Row(
+                        modifier = Modifier
+                            .weight(0.92f)
+                            .height(44.dp)
+                            .clip(SpendlyShapeTokens.Pill)
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(SpendlyLavender, colors.deepLavender, SpendlyIndigo)
+                                ),
+                                shape = SpendlyShapeTokens.Pill
+                            )
+                            .clickable(
+                                enabled = !isExportingPdf,
+                                role = Role.Button,
+                                onClick = { onShareClicked(summaryText) }
+                            )
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Chia sẻ báo cáo",
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Chia sẻ",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(enabled = !isExportingPdf, onClick = onDismiss) {
                 Text("Đóng", color = colors.deepLavender)
             }
         }
@@ -1993,6 +2120,665 @@ private fun buildReportSummaryPlainText(
             appendLine("Ghi chú: $highestSpenderNote")
         }
     }.trim()
+}
+
+/**
+ * Kết quả xuất báo cáo tài chính ra file PDF (URI nội dung và đường dẫn hiển thị cho người dùng).
+ */
+private data class ExportedPdfInfo(
+    val uri: Uri,
+    val displayLocation: String
+)
+
+/**
+ * Tạo file PDF theo phong cách biên lai / hóa đơn thanh toán (khổ giấy cuộn 380pt, viền răng cưa
+ * xé giấy trên/dưới, đường nét đứt, mã biên lai, bảng khoản mục chi tiết và mã vạch chân trang),
+ * lưu vào `Downloads/Spendly/` trên Android 10+ hoặc vùng cache qua `FileProvider` trên Android thấp hơn.
+ */
+private fun exportFinancialReportToPdf(
+    context: Context,
+    groupTitle: String,
+    groupSubtitle: String,
+    activeMonth: String,
+    totalIncomeText: String,
+    totalExpenseText: String,
+    totalBalanceText: String,
+    totalSpentFormatted: String,
+    comparisonText: String?,
+    categories: List<CategoryReportItem>,
+    members: List<MemberReportItem>,
+    highestSpenderNote: String
+): Result<ExportedPdfInfo> = runCatching {
+    // Lọc danh mục có phát sinh chi tiêu và chuẩn bị thông tin mã biên lai
+    val activeCats = categories.filter { it.amount > 0L || it.percentage > 0f }
+    val now = Date()
+    val exportedAt = SimpleDateFormat("dd/MM/yyyy · HH:mm", Locale.getDefault()).format(now)
+    val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(now)
+    val receiptCode = "SP-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(now)}"
+    val reportTypeLabel = groupTitle.trim().ifBlank { "Báo cáo tài chính" }
+
+    // Thiết lập kích thước tờ biên lai (khổ giấy cuộn 380pt, chiều cao tự khớp nội dung)
+    val pageWidth = 380
+    val outerMargin = 14f
+    val toothW = 11f
+    val toothH = 6f
+    val paperLeft = outerMargin
+    val paperRight = pageWidth - outerMargin // 366f -> rộng 352f = 32 răng cưa chuẩn
+    val paperTop = outerMargin + toothH
+    val contentLeft = paperLeft + 20f
+    val contentRight = paperRight - 20f
+    val contentWidth = contentRight - contentLeft
+    val centerX = pageWidth / 2f
+
+    // Tính chính xác tổng chiều cao tờ biên lai trước khi khởi tạo trang PDF
+    val trendText = comparisonText?.takeIf { it.isNotBlank() }
+    var estimatedY = paperTop + 18f
+    estimatedY += 116f // Đầu biên lai (huy hiệu + thương hiệu + tiêu đề + đường nét đứt)
+    estimatedY += 86f // Khối thông tin mã biên lai (4 dòng + đường nét đứt)
+    estimatedY += if (trendText != null) 170f else 144f // Số tiền chính + xu hướng + khung thu/chi/số dư + nét đứt
+    if (activeCats.isNotEmpty()) {
+        estimatedY += 182f + activeCats.size * 22f // Biểu đồ tròn + chú giải + bảng chi tiết danh mục + nét đứt
+    }
+    if (members.isNotEmpty()) {
+        estimatedY += 54f + members.size * 22f + if (highestSpenderNote.isNotBlank()) 24f else 0f
+    }
+    estimatedY += 114f // Chân biên lai (mã vạch + mã số + lời cảm ơn)
+    val paperBottom = estimatedY + 8f
+    val pageHeight = (paperBottom + toothH + outerMargin).toInt().coerceAtLeast(520)
+
+    val document = PdfDocument()
+    val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+    val canvas = page.canvas
+
+    // Định nghĩa bộ bút vẽ (Paint) cho biên lai
+    val paintBackdrop = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#F2EEF9")
+        style = Paint.Style.FILL
+    }
+    val paintPaper = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.FILL
+    }
+    val paintPaperBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#DDD5EC")
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+    }
+    val paintBadgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#6B4FB3")
+        style = Paint.Style.FILL
+    }
+    val paintCheckmark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 2.8f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    val paintBrand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#6B4FB3")
+        textSize = 17f
+        letterSpacing = 0.14f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintReceiptTitle = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        textSize = 10.5f
+        letterSpacing = 0.05f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintSubCenter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#6D677E")
+        textSize = 9.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintDashedLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#CFC7E0")
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+        pathEffect = DashPathEffect(floatArrayOf(5f, 4f), 0f)
+    }
+    val paintSolidLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#E4DDF2")
+        style = Paint.Style.STROKE
+        strokeWidth = 0.9f
+    }
+    val paintDoubleLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#6B4FB3")
+        style = Paint.Style.STROKE
+        strokeWidth = 1f
+    }
+    val paintMetaLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#736C85")
+        textSize = 9.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    }
+    val paintMetaValue = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        textSize = 9.5f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textAlign = Paint.Align.RIGHT
+    }
+    val paintMetaValueSans = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        textSize = 9.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.RIGHT
+    }
+    val paintHeroCaption = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#6D677E")
+        textSize = 9f
+        letterSpacing = 0.08f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintHeroAmount = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        textSize = 23f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintSection = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#302B3D")
+        textSize = 10f
+        letterSpacing = 0.05f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    val paintColHead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#8A839E")
+        textSize = 8.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+    val paintItemLeft = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#302B3D")
+        textSize = 10f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+    }
+    val paintItemRight = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        textSize = 10f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.RIGHT
+    }
+    val paintItemPct = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#736C85")
+        textSize = 9.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        textAlign = Paint.Align.RIGHT
+    }
+    val paintBarcode = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#241F31")
+        style = Paint.Style.FILL
+    }
+    val paintSerial = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#5C566E")
+        textSize = 9f
+        letterSpacing = 0.14f
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintThanks = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#302B3D")
+        textSize = 10f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val paintFooterSub = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#8A839E")
+        textSize = 8.5f
+        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+        textAlign = Paint.Align.CENTER
+    }
+
+    /**
+     * Cắt gọn chuỗi kèm dấu `...` nếu độ rộng vượt quá giới hạn cột trên biên lai.
+     */
+    fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+        // Trả về nguyên chuỗi nếu đã vừa khung; ngược lại rút ngắn dần tới khi khớp độ rộng
+        if (paint.measureText(text) <= maxWidth) return text
+        val suffix = "..."
+        val targetWidth = (maxWidth - paint.measureText(suffix)).coerceAtLeast(10f)
+        val count = paint.breakText(text, true, targetWidth, null)
+        return text.take(count.coerceAtLeast(1)).trimEnd() + suffix
+    }
+
+    /**
+     * Kẻ đường nét đứt ngang mô phỏng đường phân vùng trên giấy biên lai in nhiệt.
+     */
+    fun drawDashedDivider(y: Float) {
+        // Dùng Android Path thay vì drawLine để DashPathEffect hiển thị chuẩn xác trên PDF Canvas
+        val linePath = android.graphics.Path().apply {
+            moveTo(contentLeft, y)
+            lineTo(contentRight, y)
+        }
+        canvas.drawPath(linePath, paintDashedLine)
+    }
+
+    /**
+     * Vẽ mã vạch vector mô phỏng chuẩn biên lai từ chuỗi mã biên lai.
+     */
+    fun drawReceiptBarcode(code: String, topY: Float, barHeight: Float) {
+        // Sinh các vạch dọc đen/trắng nhất quán theo từng ký tự trong mã biên lai
+        val totalBarWidth = 220f
+        val startX = centerX - totalBarWidth / 2f
+        val endX = centerX + totalBarWidth / 2f
+        var x = startX
+
+        // Cụm vạch mở đầu chuẩn hóa đơn
+        canvas.drawRect(x, topY, x + 2.2f, topY + barHeight, paintBarcode)
+        x += 4.2f
+        canvas.drawRect(x, topY, x + 1.2f, topY + barHeight, paintBarcode)
+        x += 3.6f
+
+        val patternSource = "$code-SPENDLY"
+        var index = 0
+        while (x < endX - 10f) {
+            val ch = patternSource[index % patternSource.length].code
+            val bits = (ch * 31 + index * 17)
+            val barW = when (bits and 3) {
+                0 -> 1.1f
+                1 -> 2.1f
+                2 -> 2.9f
+                else -> 1.5f
+            }
+            val gapW = when ((bits shr 2) and 3) {
+                0 -> 1.5f
+                1 -> 2.3f
+                2 -> 1.2f
+                else -> 2.8f
+            }
+            if (x + barW <= endX - 8f) {
+                canvas.drawRect(x, topY, x + barW, topY + barHeight, paintBarcode)
+            }
+            x += barW + gapW
+            index++
+        }
+
+        // Cụm vạch kết thúc chuẩn hóa đơn
+        canvas.drawRect(endX - 6.4f, topY, endX - 5.2f, topY + barHeight, paintBarcode)
+        canvas.drawRect(endX - 3.2f, topY, endX - 1.0f, topY + barHeight, paintBarcode)
+    }
+
+    try {
+        // 0. Vẽ nền xám-tím nhạt và tờ giấy biên lai trắng có răng cưa xé giấy trên/dưới
+        canvas.drawRect(0f, 0f, pageWidth.toFloat(), pageHeight.toFloat(), paintBackdrop)
+
+        val receiptPath = android.graphics.Path().apply {
+            moveTo(paperLeft, paperTop)
+            // Cạnh răng cưa phía trên
+            var tx = paperLeft
+            while (tx < paperRight - 0.5f) {
+                val midX = (tx + toothW / 2f).coerceAtMost(paperRight)
+                val nextX = (tx + toothW).coerceAtMost(paperRight)
+                lineTo(midX, paperTop - toothH)
+                lineTo(nextX, paperTop)
+                tx = nextX
+            }
+            // Cạnh phải
+            lineTo(paperRight, paperBottom)
+            // Cạnh răng cưa phía dưới
+            var bx = paperRight
+            while (bx > paperLeft + 0.5f) {
+                val midX = (bx - toothW / 2f).coerceAtLeast(paperLeft)
+                val nextX = (bx - toothW).coerceAtLeast(paperLeft)
+                lineTo(midX, paperBottom + toothH)
+                lineTo(nextX, paperBottom)
+                bx = nextX
+            }
+            close()
+        }
+        canvas.drawPath(receiptPath, paintPaper)
+        canvas.drawPath(receiptPath, paintPaperBorder)
+
+        var cursorY = paperTop + 18f
+
+        // 1. Đầu biên lai (Huy hiệu xác nhận, thương hiệu SPENDLY, tiêu đề & tên quỹ)
+        val badgeRadius = 17f
+        val badgeCy = cursorY + badgeRadius
+        canvas.drawCircle(centerX, badgeCy, badgeRadius, paintBadgeBg)
+        val checkPath = android.graphics.Path().apply {
+            moveTo(centerX - 6.5f, badgeCy + 0.5f)
+            lineTo(centerX - 1.5f, badgeCy + 5.5f)
+            lineTo(centerX + 7.5f, badgeCy - 5.0f)
+        }
+        canvas.drawPath(checkPath, paintCheckmark)
+        cursorY += 50f
+
+        canvas.drawText("SPENDLY", centerX, cursorY, paintBrand)
+        cursorY += 18f
+        canvas.drawText("BIÊN LAI BÁO CÁO TÀI CHÍNH", centerX, cursorY, paintReceiptTitle)
+        cursorY += 15f
+        canvas.drawText(ellipsize(groupSubtitle, paintSubCenter, contentWidth), centerX, cursorY, paintSubCenter)
+        cursorY += 15f
+        drawDashedDivider(cursorY)
+        cursorY += 18f
+
+        // 2. Khối thông tin mã biên lai (kiểu hóa đơn ngân hàng / POS)
+        val metaRows = listOf(
+            Triple("Mã biên lai", "#$receiptCode", true),
+            Triple("Ngày lập", exportedAt, false),
+            Triple("Kỳ báo cáo", activeMonth, false),
+            Triple("Loại chứng từ", reportTypeLabel, false)
+        )
+        metaRows.forEach { (label, value, useMono) ->
+            val valuePaint = if (useMono) paintMetaValue else paintMetaValueSans
+            canvas.drawText(label, contentLeft, cursorY, paintMetaLabel)
+            canvas.drawText(ellipsize(value, valuePaint, contentWidth * 0.62f), contentRight, cursorY, valuePaint)
+            cursorY += 17f
+        }
+        cursorY += 2f
+        drawDashedDivider(cursorY)
+        cursorY += 18f
+
+        // 3. Khối số tiền chính nổi bật + xu hướng + tóm tắt thu/chi/số dư
+        canvas.drawText("TỔNG CHI TIÊU TRONG KỲ", centerX, cursorY, paintHeroCaption)
+        cursorY += 26f
+        canvas.drawText(ellipsize(totalSpentFormatted, paintHeroAmount, contentWidth), centerX, cursorY, paintHeroAmount)
+        cursorY += 10f
+
+        if (trendText != null) {
+            val isDown = trendText.contains("↓")
+            val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(if (isDown) "#E1F5EE" else "#FCE8E8")
+            }
+            val pillTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(if (isDown) "#2E8B6E" else "#D95B5B")
+                textSize = 9f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val safeTrend = ellipsize(trendText, pillTextPaint, contentWidth - 24f)
+            val pillW = (pillTextPaint.measureText(safeTrend) + 22f).coerceAtMost(contentWidth)
+            val pillRect = RectF(centerX - pillW / 2f, cursorY, centerX + pillW / 2f, cursorY + 18f)
+            canvas.drawRoundRect(pillRect, 9f, 9f, pillBg)
+            canvas.drawText(safeTrend, centerX, cursorY + 12.2f, pillTextPaint)
+            cursorY += 26f
+        } else {
+            cursorY += 6f
+        }
+
+        // Khung tóm tắt 3 dòng Thu vào / Chi ra / Số dư quỹ
+        val summaryBoxBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#FAF8FE")
+            style = Paint.Style.FILL
+        }
+        val summaryRect = RectF(contentLeft, cursorY, contentRight, cursorY + 66f)
+        canvas.drawRoundRect(summaryRect, 8f, 8f, summaryBoxBg)
+        canvas.drawRoundRect(summaryRect, 8f, 8f, paintSolidLine)
+
+        val summaryEntries = listOf(
+            Triple("Tổng thu vào", totalIncomeText, "#2E8B6E"),
+            Triple("Tổng chi ra", "$totalSpentFormatted ($totalExpenseText)", "#D95B5B"),
+            Triple("Số dư quỹ còn lại", totalBalanceText, "#6B4FB3")
+        )
+        var sY = cursorY + 18f
+        summaryEntries.forEach { (label, value, hexColor) ->
+            val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor(hexColor)
+                textSize = 10f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.RIGHT
+            }
+            canvas.drawText(label, contentLeft + 10f, sY, paintMetaLabel)
+            canvas.drawText(ellipsize(value, valPaint, contentWidth * 0.58f), contentRight - 10f, sY, valPaint)
+            sY += 19f
+        }
+        cursorY += 80f
+        drawDashedDivider(cursorY)
+        cursorY += 18f
+
+        // 4. Biểu đồ tròn (Donut) + Bảng chi tiết theo danh mục (định dạng 3 cột chuẩn hóa đơn)
+        if (activeCats.isNotEmpty()) {
+            canvas.drawText("CHI TIẾT THEO DANH MỤC", contentLeft, cursorY, paintSection)
+            cursorY += 12f
+
+            // Vẽ khối biểu đồ tròn bên trái và danh sách chú giải màu sắc bên phải
+            val chartBlockHeight = 112f
+            val donutRadius = 42f
+            val donutStroke = 15f
+            val donutCx = contentLeft + 54f
+            val donutCy = cursorY + chartBlockHeight / 2f
+            val donutRect = RectF(
+                donutCx - donutRadius,
+                donutCy - donutRadius,
+                donutCx + donutRadius,
+                donutCy + donutRadius
+            )
+
+            // Vòng nền nhạt phía sau biểu đồ tròn
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#EFEBF8")
+                style = Paint.Style.STROKE
+                strokeWidth = donutStroke
+            }
+            canvas.drawOval(donutRect, trackPaint)
+
+            // Vẽ từng lát cung màu tương ứng với tỷ trọng chi tiêu từng danh mục
+            val totalWeight = activeCats.sumOf {
+                if (it.sweepAngle > 0f) it.sweepAngle.toDouble() else it.percentage.toDouble()
+            }.toFloat().coerceAtLeast(1f)
+            val gapDeg = if (activeCats.size > 1) 3f else 0f
+            var startAngle = -90f
+
+            activeCats.forEach { cat ->
+                val rawWeight = if (cat.sweepAngle > 0f) cat.sweepAngle else cat.percentage
+                val fullSweep = (rawWeight / totalWeight) * 360f
+                val drawSweep = (fullSweep - gapDeg).coerceAtLeast(if (activeCats.size == 1) 360f else 2f)
+                val slicePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = cat.color.toArgb()
+                    style = Paint.Style.STROKE
+                    strokeWidth = donutStroke
+                    strokeCap = if (activeCats.size == 1) Paint.Cap.BUTT else Paint.Cap.ROUND
+                }
+                canvas.drawArc(
+                    donutRect,
+                    startAngle + gapDeg / 2f,
+                    drawSweep,
+                    false,
+                    slicePaint
+                )
+                startAngle += fullSweep
+            }
+
+            // Hiển thị tổng chi rút gọn ở tâm biểu đồ tròn
+            val centerAmtPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#241F31")
+                textSize = 11f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textAlign = Paint.Align.CENTER
+            }
+            val centerCapPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.parseColor("#736C85")
+                textSize = 8f
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText(ellipsize(totalExpenseText, centerAmtPaint, 62f), donutCx, donutCy + 1f, centerAmtPaint)
+            canvas.drawText("Tổng chi", donutCx, donutCy + 12f, centerCapPaint)
+
+            // Vẽ chú giải màu sắc bên phải biểu đồ tròn (tối đa 5 dòng để luôn vừa vặn)
+            val legendLeft = contentLeft + 118f
+            val legendItems = if (activeCats.size <= 5) activeCats else activeCats.take(4)
+            val hasMoreLegend = activeCats.size > 5
+            val legendRowCount = legendItems.size + if (hasMoreLegend) 1 else 0
+            val legendRowH = 18f
+            var legendY = donutCy - ((legendRowCount - 1) * legendRowH) / 2f + 3f
+
+            legendItems.forEach { cat ->
+                val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = cat.color.toArgb()
+                    style = Paint.Style.FILL
+                }
+                canvas.drawCircle(legendLeft + 4f, legendY - 3.2f, 3.8f, dotPaint)
+                canvas.drawText(
+                    ellipsize(cat.categoryName, paintMetaLabel, contentRight - legendLeft - 52f),
+                    legendLeft + 13f,
+                    legendY,
+                    paintMetaLabel
+                )
+                canvas.drawText(
+                    "${formatPercent(cat.percentage)}%",
+                    contentRight,
+                    legendY,
+                    paintItemRight
+                )
+                legendY += legendRowH
+            }
+            if (hasMoreLegend) {
+                val extraCount = activeCats.size - 4
+                canvas.drawText("+$extraCount danh mục khác", legendLeft + 13f, legendY, paintMetaLabel)
+            }
+
+            cursorY += chartBlockHeight + 14f
+
+            // Bảng kê 3 cột chi tiết từng danh mục kèm chấm màu đồng bộ biểu đồ tròn
+            val pctRightX = contentRight - 88f
+            val colHeadRight = Paint(paintColHead).apply { textAlign = Paint.Align.RIGHT }
+            canvas.drawText("MỤC CHI", contentLeft, cursorY, paintColHead)
+            canvas.drawText("TỶ LỆ", pctRightX, cursorY, colHeadRight)
+            canvas.drawText("THÀNH TIỀN", contentRight, cursorY, colHeadRight)
+            cursorY += 6f
+            canvas.drawLine(contentLeft, cursorY, contentRight, cursorY, paintSolidLine)
+            cursorY += 15f
+
+            activeCats.forEach { cat ->
+                val pctStr = "${formatPercent(cat.percentage)}%"
+                val rowDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = cat.color.toArgb()
+                    style = Paint.Style.FILL
+                }
+                canvas.drawCircle(contentLeft + 3.5f, cursorY - 3.5f, 3.2f, rowDotPaint)
+                canvas.drawText(
+                    ellipsize(cat.categoryName, paintItemLeft, 144f),
+                    contentLeft + 12f,
+                    cursorY,
+                    paintItemLeft
+                )
+                canvas.drawText(pctStr, pctRightX, cursorY, paintItemPct)
+                canvas.drawText(ellipsize(cat.amountFormatted, paintItemRight, 82f), contentRight, cursorY, paintItemRight)
+                cursorY += 22f
+            }
+            drawDashedDivider(cursorY - 6f)
+            cursorY += 14f
+        }
+
+        // 5. Bảng phân bổ chi tiêu theo thành viên
+        if (members.isNotEmpty()) {
+            canvas.drawText("CHI TIÊU THEO THÀNH VIÊN", contentLeft, cursorY, paintSection)
+            cursorY += 16f
+
+            val colHeadRight = Paint(paintColHead).apply { textAlign = Paint.Align.RIGHT }
+            canvas.drawText("THÀNH VIÊN", contentLeft, cursorY, paintColHead)
+            canvas.drawText("SỐ TIỀN ĐÃ CHI", contentRight, cursorY, colHeadRight)
+            cursorY += 6f
+            canvas.drawLine(contentLeft, cursorY, contentRight, cursorY, paintSolidLine)
+            cursorY += 15f
+
+            members.forEach { member ->
+                canvas.drawText(ellipsize(member.memberName, paintItemLeft, 200f), contentLeft, cursorY, paintItemLeft)
+                canvas.drawText(ellipsize(member.amountFormatted, paintItemRight, 100f), contentRight, cursorY, paintItemRight)
+                cursorY += 22f
+            }
+
+            if (highestSpenderNote.isNotBlank()) {
+                val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#2E8B6E")
+                    textSize = 9.5f
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                }
+                canvas.drawText(ellipsize("★ $highestSpenderNote", notePaint, contentWidth), contentLeft, cursorY + 2f, notePaint)
+                cursorY += 22f
+            }
+        }
+
+        // Đường kẻ đôi chốt sổ biên lai
+        canvas.drawLine(contentLeft, cursorY - 2f, contentRight, cursorY - 2f, paintDoubleLine)
+        canvas.drawLine(contentLeft, cursorY + 1.5f, contentRight, cursorY + 1.5f, paintDoubleLine)
+        cursorY += 16f
+
+        // 6. Chân biên lai: Mã vạch vector, mã chứng từ và lời cảm ơn
+        drawReceiptBarcode(receiptCode, topY = cursorY, barHeight = 34f)
+        cursorY += 48f
+        canvas.drawText(receiptCode, centerX, cursorY, paintSerial)
+        cursorY += 20f
+        canvas.drawText("Cảm ơn bạn đã sử dụng Spendly!", centerX, cursorY, paintThanks)
+        cursorY += 14f
+        canvas.drawText("Biên lai điện tử tạo tự động · Nhóm 08", centerX, cursorY, paintFooterSub)
+
+        document.finishPage(page)
+
+        // Tạo tên file biên lai an toàn không dấu/ký tự đặc biệt
+        val safePeriod = activeMonth
+            .replace("/", "_")
+            .replace(" ", "_")
+            .replace(Regex("[^A-Za-z0-9_\\-]"), "")
+            .ifBlank { "TatCa" }
+        val fileName = "Spendly_BienLai_${safePeriod}_$stamp.pdf"
+
+        // Lưu vào Downloads/Spendly trên Android 10+ qua MediaStore (không cần quyền lưu trữ)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Spendly")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Không thể tạo file trong thư mục Tải xuống")
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    document.writeTo(out)
+                } ?: throw IllegalStateException("Không thể mở luồng ghi PDF")
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                ExportedPdfInfo(uri = uri, displayLocation = "Tải xuống/Spendly/$fileName")
+            } catch (writeErr: Throwable) {
+                resolver.delete(uri, null, null)
+                throw writeErr
+            }
+        } else {
+            // Dự phòng trên Android 9 trở xuống: lưu vào cache/reports/ và cấp URI qua FileProvider
+            val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+            val pdfFile = File(dir, fileName)
+            FileOutputStream(pdfFile).use { out ->
+                document.writeTo(out)
+            }
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", pdfFile)
+            ExportedPdfInfo(uri = uri, displayLocation = fileName)
+        }
+    } finally {
+        document.close()
+    }
+}
+
+/**
+ * Mở file PDF vừa xuất bằng trình xem PDF cài sẵn trên thiết bị;
+ * nếu máy chưa có ứng dụng đọc PDF thì mở bảng chia sẻ file PDF dự phòng.
+ */
+private fun openExportedPdf(context: Context, pdfUri: Uri) {
+    // Ưu tiên mở trực tiếp file PDF bằng Intent ACTION_VIEW kèm quyền đọc URI tạm thời
+    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(pdfUri, "application/pdf")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(viewIntent)
+    } catch (_: Throwable) {
+        // Nếu thiết bị không có trình đọc PDF mặc định thì chuyển sang chia sẻ file PDF
+        val sharePdfIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, pdfUri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(sharePdfIntent, "Mở hoặc chia sẻ báo cáo PDF"))
+        }
+    }
 }
 
 /**
